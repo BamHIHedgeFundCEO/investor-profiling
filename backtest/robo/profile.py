@@ -18,9 +18,21 @@ PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
 class Investor:
     id: str
     label: str
-    score: float
-    target_vol: float
+    score: float          # the questionnaire's effective_risk, unrounded
+    target_vol: float     # from product_score(score): the portfolio actually offered
     investor_type: str
+
+
+def product_score(score: float) -> int:
+    """Portfolios are pre-computed for the 101 integer scores (the website reads those
+    files), so everyone gets the portfolio of their score rounded half-up. The vol
+    difference is at most 0.065pp, far below estimation error; using the same rule here
+    keeps a persona's backtest identical to what the website shows for them."""
+    return int(min(max(score, 0.0), 100.0) + 0.5)
+
+
+def _investor(id_: str, label: str, score: float) -> "Investor":
+    return Investor(id_, label, score, target_vol(product_score(score)), investor_type(score))
 
 
 def _weights() -> dict:
@@ -41,17 +53,13 @@ def investor_type(score: float) -> str:
 
 
 def from_config(cfg: dict) -> list[Investor]:
-    out = [
-        Investor(i["id"], i["label"], float(i["score"]), target_vol(float(i["score"])),
-                 investor_type(float(i["score"])))
-        for i in cfg["investors"]
-    ]
+    out = [_investor(i["id"], i["label"], float(i["score"])) for i in cfg["investors"]]
     # Exports downloaded from the questionnaire's result page ("下載 JSON").
     for path in sorted(PROFILES_DIR.glob("*.json")):
         rec = json.loads(path.read_text(encoding="utf-8"))
         sl = rec["scoring_layer"]
-        out.append(Investor(path.stem, f"問卷匯出：{path.stem}", float(sl["effective_risk"]),
-                            float(sl["target_vol"]), investor_type(float(sl["effective_risk"]))))
+        label = rec.get("persona_name") or f"問卷匯出：{path.stem}"
+        out.append(_investor(path.stem, label, float(sl["effective_risk"])))
     ids = [i.id for i in out]
     if len(ids) != len(set(ids)):
         raise ValueError(f"duplicate investor ids: {ids}")

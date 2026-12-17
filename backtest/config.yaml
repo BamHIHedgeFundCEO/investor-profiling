@@ -3,6 +3,15 @@
 
 universe: [QQQ, EWT, UFO, NLR, IEF, GLD, XLE]   # same 7 ETFs as Assignment 2-4
 
+asset_info:                         # shown on the website
+  QQQ: {name: "美國科技股（Nasdaq-100）", role: "長期成長的主力"}
+  EWT: {name: "台灣股市", role: "半導體供應鏈與區域成長"}
+  UFO: {name: "太空產業", role: "主題型衛星部位"}
+  NLR: {name: "核能與鈾礦", role: "主題型衛星部位"}
+  IEF: {name: "美國中期公債", role: "降低波動的穩定器"}
+  GLD: {name: "黃金", role: "與股票相關性低的分散工具"}
+  XLE: {name: "美國能源股", role: "對抗通膨與能源循環"}
+
 data:
   download_start: "2019-04-01"
   download_end: "2026-10-01"        # exclusive
@@ -16,6 +25,7 @@ backtest:
   rebalance: quarterly              # signal on the last trading day of Mar/Jun/Sep/Dec
   execution_lag_days: 1             # decide on close of t, trade on close of t+1
   cost_bps: 10                      # one-way, on traded notional (commission + slippage)
+  drift_band: 0.05                  # between quarters: rebalance if any asset is >= 5pp off target
   min_trade_weight: 0.005           # skip a ticker's trade if |target - current| < 0.5%
   min_history_days: 252
   window: expanding                 # expanding | rolling
@@ -61,8 +71,9 @@ investors:
   - {id: aggressive,    label: "積極型 (90)",      score: 90}
   - {id: real_calm,     label: "實際問卷-平靜版",  score: 65.5}
   - {id: real_panic,    label: "實際問卷-恐慌版",  score: 55.7}
-# Any questionnaire export dropped into profiles/*.json is added automatically,
-# using its scoring_layer.target_vol as-is.
+# Any questionnaire export dropped into profiles/*.json is added automatically
+# (the five example investors are written there by `npm run personas`).
+# Every investor gets the portfolio of round_half_up(score): see profile.product_score.
 
 strategies: [bl, mvo]               # bl: BL posterior; mvo: historical mean (A3)
 

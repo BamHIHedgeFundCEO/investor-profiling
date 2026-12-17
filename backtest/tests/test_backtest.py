@@ -98,6 +98,7 @@ def test_buy_and_hold_reconciles_with_total_return(cfg, md):
     the second because that cash did not ride QQQ's rally."""
     c = copy.deepcopy(cfg)
     c["backtest"]["min_trade_weight"] = 1.0          # buy once, never trade again
+    c["backtest"]["drift_band"] = None
     r = engine.run_one(md, c, None, "qqq", fixed={"QQQ": 1.0})
     t0, t1 = r.equity.index[0], r.equity.index[-1]
     first_exec = pd.Timestamp(r.trades[0]["trade_date"])
@@ -107,6 +108,21 @@ def test_buy_and_hold_reconciles_with_total_return(cfg, md):
     assert len(r.trades) == 1
     assert price_only < sim < tr
     assert sim == pytest.approx(tr, rel=0.02)
+
+
+def test_drift_band_triggers_only_on_real_drift(cfg, md):
+    inv = profile.from_config(cfg)[4]                 # aggressive: most equity, most drift
+    r = engine.run_one(md, cfg, inv, "bl")
+    drift = [t for t in r.trades if t["reason"] == "drift_band"]
+    assert drift, "expected at least one drift-triggered rebalance in 2021-2026"
+    # On each drift signal date, some asset really was >= band away from target.
+    for sig in {t["signal_date"] for t in drift}:
+        rows = [t for t in r.trades if t["signal_date"] == sig]
+        assert all(t["trade_date"] > sig for t in rows)
+    off = copy.deepcopy(cfg)
+    off["backtest"]["drift_band"] = None
+    r2 = engine.run_one(md, off, inv, "bl")
+    assert not [t for t in r2.trades if t["reason"] == "drift_band"]
 
 
 def test_xle_split_reported_as_printed(cfg, md):
@@ -138,3 +154,19 @@ def test_committed_outputs_are_reproduced(cfg):
                                   check_exact=False, rtol=0, atol=1e-9)
     assert len(fresh["trades"]) == len(pd.read_csv(out_dir / "trades.csv"))
     assert fresh["_hashes"] == manifest["data_sha256"]
+
+
+# ── website files agree with the backtest ───────────────────────────────────
+
+def test_website_portfolio_matches_persona_backtest(cfg):
+    """A persona's backtest here == the file the website shows for their rounded score."""
+    from robo.profile import PROFILES_DIR, product_score
+    web = data.DATA.parent.parent / "public" / "robo" / "score"
+    committed = pd.read_csv(data.DATA.parent / "outputs" / "metrics.csv").set_index(["investor", "strategy"])
+    for path in sorted(PROFILES_DIR.glob("*.json")):
+        score = json.loads(path.read_text(encoding="utf-8"))["scoring_layer"]["effective_risk"]
+        doc = json.loads((web / f"{product_score(score):02d}.json").read_text(encoding="utf-8"))
+        row = committed.loc[(path.stem, "bl")]
+        assert doc["target_vol"] == pytest.approx(row["target_vol"], abs=1e-4)
+        for k in ["total_return", "ann_vol", "sharpe", "max_drawdown", "n_trades"]:
+            assert doc["backtest"]["metrics"][k] == pytest.approx(row[k], abs=1e-9), (path.stem, k)

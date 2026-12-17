@@ -16,6 +16,7 @@ import { narrative, toneTemplates } from '../../lib/presentation/narrative';
 import { voiceFor } from '../../lib/presentation/voice';
 import { QUALITY_NOTICES } from '../../lib/presentation/labels';
 import { useSurveyStore } from '../../stores/survey';
+import { personaById } from '../../lib/personas';
 
 // Debug views are loaded only when opened: they are for the audit trail and the
 // demonstration, not part of what a respondent needs.
@@ -23,6 +24,8 @@ const AuditPanel = defineAsyncComponent(() => import('../debug/AuditPanel.vue'))
 const ScenarioCompare = defineAsyncComponent(() => import('../debug/ScenarioCompare.vue'));
 // The social layer comes after the result, so it is also loaded after it.
 const SocialPanel = defineAsyncComponent(() => import('../social/SocialPanel.vue'));
+// The asset-allocation layer: reads pre-computed portfolios, loaded with the charts.
+const PortfolioPanel = defineAsyncComponent(() => import('../portfolio/PortfolioPanel.vue'));
 
 const props = defineProps<{ profile: ProfileRecord }>();
 const survey = useSurveyStore();
@@ -34,14 +37,21 @@ const notices = computed(() => s.value.flags.flatMap((f) => (QUALITY_NOTICES[f] 
 const voice = computed(() => voiceFor(props.profile.presentation_layer.mbti));
 const showAudit = ref(false);
 const pairedDemo = computed(() => survey.demoId === 'calm' || survey.demoId === 'panic');
+const persona = computed(() => (survey.demoId ? personaById(survey.demoId) : undefined));
 </script>
 
 <template>
   <div class="space-y-5">
     <header>
       <p class="text-sm font-medium text-slate-500">分析結果</p>
-      <h1 class="mt-1 text-2xl font-semibold text-slate-900">你的動態風險畫像</h1>
+      <h1 class="mt-1 text-2xl font-semibold text-slate-900">{{ persona ? `${persona.name}的動態風險畫像` : '你的動態風險畫像' }}</h1>
     </header>
+
+    <aside v-if="persona" class="rounded-xl border border-teal-200 bg-teal-50/60 px-5 py-4">
+      <p class="text-xs font-medium text-teal-800">範例投資人（虛構人物）</p>
+      <p class="mt-1 text-[15px] leading-relaxed text-slate-700">{{ persona.desc }}</p>
+      <p class="mt-1 text-xs text-slate-500">以下每個數字都是用{{ persona.name }}的問卷作答即時算出，和真實填答走完全相同的流程。</p>
+    </aside>
 
     <!-- The MBTI opener. Persona only — every number below it comes from the
          scoring layer and is identical whatever type was entered. -->
@@ -69,6 +79,8 @@ const pairedDemo = computed(() => survey.demoId === 'calm' || survey.demoId === 
     <BiasBars :s="s" />
     <TextAnalysisPanel :s="s" />
     <GuardrailList :s="s" :intro="text.guardrails" />
+    <!-- After the guardrails: the portfolio is the plan the guardrails protect. -->
+    <PortfolioPanel :s="s" :who="persona?.name" />
 
     <p class="px-1 text-sm text-slate-500">
       說明語氣：{{ toneTemplates.labels[tone] }}

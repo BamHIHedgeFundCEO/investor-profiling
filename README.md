@@ -34,7 +34,12 @@ src/components/debug/ 稽核面板、雙情境對照表、展示模式橫幅
 docs/codebook.md     開放式回答的標註手冊（構念定義、判準、訓練範例）
 docs/supabase.sql    資料表與 RLS 政策（只開放 INSERT）
 src/lib/persistence/ 選配的匿名資料收集（同意閘門 + 非阻斷）
-scripts/             一致率與重複性報表、雙情境對照表、敏感度分析
+scripts/             一致率與重複性報表、雙情境對照表、敏感度分析、範例投資人計分（personas.ts）
+src/data/personas.json 五位範例投資人（安安＝保守型 … 凱文＝積極型）的問卷作答
+src/lib/robo/        投資組合層：載入預先算好的組合、再平衡規則（rebalance.ts）
+src/components/portfolio/ 結果頁的「你的投資組合」：配置、再平衡機制與試算、回測與交易紀錄
+public/robo/         101 個整數分數的投資組合與回測（由 backtest/export_web.py 產生）
+backtest/            Python 回測引擎：Black–Litterman、σ* 限制最佳化、再平衡、交易紀錄（見 backtest/README.md）
 tests/               計分、題庫驗證、層級隔離、稽核對帳、展示情境測試
 ```
 

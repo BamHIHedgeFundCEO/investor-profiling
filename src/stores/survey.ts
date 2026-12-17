@@ -6,6 +6,7 @@ import { assessQuality } from '../lib/analyzer/quality';
 import { analyzeText } from '../lib/analyzer';
 import { toneFor } from '../lib/presentation/tone';
 import { runScenario, scenarioById } from '../lib/demo';
+import { personaById } from '../lib/personas';
 import { saveProfile, type SaveResult } from '../lib/persistence/supabase';
 import type {
   ChoiceItem,
@@ -205,7 +206,8 @@ export const useSurveyStore = defineStore('survey', () => {
   let snapshot: { responses: Responses; mbti: MbtiType | null; step: Step } | null = null;
 
   async function loadDemo(id: string) {
-    const scenario = scenarioById(id);
+    // Example investors (安安 …) load exactly like demo scenarios.
+    const scenario = scenarioById(id) ?? personaById(id);
     if (!scenario) return;
     if (!demoId.value) {
       snapshot = {

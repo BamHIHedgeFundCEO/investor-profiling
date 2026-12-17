@@ -144,31 +144,43 @@ def _rebalance(shares: pd.Series, cash: float, price: pd.Series, target: pd.Seri
 
 def simulate(decisions: dict[pd.Timestamp, Decision], md: MarketData, cfg: dict,
              investor_id: str, strategy: str) -> Result:
+    """Two rebalancing triggers, both decided on a close and executed on the next one:
+
+    1. calendar  - each quarter-end signal brings a NEW target (re-estimated weights);
+    2. drift     - between signals, if any asset drifts >= drift_band away from the
+                   CURRENT target, trade back to it (no re-estimation, same weights).
+    """
     bt = cfg["backtest"]
+    band = bt.get("drift_band")
     idx = md.close.index
     lag = bt["execution_lag_days"]
     signals = sorted(decisions)
-    exec_map = {execution_date(idx, t, lag): t for t in signals}
-    start, end = signals[0], pd.Timestamp(bt["end"])
-    days = idx[(idx >= start) & (idx <= end)]
+    end = pd.Timestamp(bt["end"])
+    # exec date -> (signal date, decision, reason)
+    pending: dict[pd.Timestamp, tuple[pd.Timestamp, Decision, str]] = {
+        execution_date(idx, t, lag): (t, decisions[t],
+                                      "initial" if i == 0 else "quarterly_rebalance")
+        for i, t in enumerate(signals)
+    }
+    days = idx[(idx >= signals[0]) & (idx <= end)]
 
     shares = pd.Series(0, index=md.close.columns, dtype="int64")
     cash = float(bt["initial_capital"])
     res = Result(equity=pd.Series(index=days, dtype=float))
+    target: Decision | None = None
     prev = None
     for d in days:
         if prev is not None:
             cash *= 1.0 + float(md.rf_daily[prev])
             cash += float(shares @ md.distributions.loc[d])
         price = md.close.loc[d]
-        if d in exec_map:
-            t = exec_map[d]
-            dec = decisions[t]
+        if d in pending:
+            t, dec, reason = pending.pop(d)
+            target = dec
             before = shares * price / (cash + float(shares @ price))
             shares, cash, delta, cost = _rebalance(shares, cash, price, dec.weights, cfg)
             res.costs += cost
             nav_after = cash + float(shares @ price)
-            reason = "initial" if t == signals[0] else "quarterly_rebalance"
             for tk in delta.index[delta != 0]:
                 n = int(delta[tk])
                 notional = abs(n) * float(price[tk])
@@ -187,7 +199,17 @@ def simulate(decisions: dict[pd.Timestamp, Decision], md: MarketData, cfg: dict,
                     "weight_after": round(float(shares[tk] * price[tk] / nav_after), 4),
                     "reason": reason, "view_set": dec.view_set,
                 })
-        res.equity[d] = cash + float(shares @ price)
+        nav = cash + float(shares @ price)
+        res.equity[d] = nav
+
+        # Drift check on today's close; trade tomorrow unless something is already due.
+        if band and target is not None:
+            pos = idx.get_loc(d)
+            nxt = idx[pos + lag] if pos + lag < len(idx) else None
+            if nxt is not None and nxt <= end and nxt not in pending:
+                drift = float(((shares * price / nav) - target.weights).abs().max())
+                if drift >= band:
+                    pending[nxt] = (d, target, "drift_band")
         prev = d
 
     for t in signals:

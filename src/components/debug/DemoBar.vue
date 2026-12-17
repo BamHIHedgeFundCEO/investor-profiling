@@ -2,6 +2,7 @@
 // Demo-mode banner. Visible only while a pre-recorded scenario is loaded, so a real
 // respondent never sees it and a demo is never mistaken for someone's own result.
 import { scenarios } from '../../lib/demo';
+import { personas } from '../../lib/personas';
 import { useSurveyStore } from '../../stores/survey';
 
 const survey = useSurveyStore();
@@ -16,7 +17,7 @@ const survey = useSurveyStore();
       </span>
       <div class="ml-auto flex flex-wrap items-center gap-1.5">
         <button
-          v-for="s in scenarios"
+          v-for="s in [...personas, ...scenarios]"
           :key="s.id"
           type="button"
           class="rounded px-2 py-1 text-xs"

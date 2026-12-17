@@ -1,0 +1,273 @@
+{
+  "persona_name": "凱文",
+  "schema_version": "1.3",
+  "item_bank_version": "1.10.0",
+  "timestamp": "2026-09-30T00:00:00.000Z",
+  "responses": {
+    "Q00": {
+      "selected_index": 2
+    },
+    "Q01": {
+      "selected_index": 4
+    },
+    "Q02": {
+      "selected_index": 3
+    },
+    "Q03": {
+      "selected_index": 3
+    },
+    "Q04": {
+      "selected_index": 2
+    },
+    "Q05": {
+      "selected_index": 3
+    },
+    "Q06": {
+      "selected_index": 2
+    },
+    "Q07": {
+      "selected_index": 2
+    },
+    "Q08": {
+      "selected_index": 2
+    },
+    "Q09": {
+      "selected_index": 2
+    },
+    "Q10": {
+      "selected_index": 3
+    },
+    "Q10b": {
+      "selected_index": 3
+    },
+    "AC1": {
+      "selected_index": 2
+    },
+    "Q11": {
+      "selected_index": 1
+    },
+    "Q11b": {
+      "selected_index": 2
+    },
+    "Q12a": {
+      "selected_index": 1
+    },
+    "Q12b": {
+      "selected_index": 0
+    },
+    "Q21": {
+      "selected_index": 3
+    },
+    "Q15": {
+      "selected_index": 4
+    },
+    "Q15b": {
+      "selected_index": 4
+    },
+    "Q16": {
+      "selected_index": 1
+    },
+    "Q17": {
+      "selected_index": 1
+    },
+    "Q18": {
+      "selected_index": 0
+    },
+    "Q19a": {
+      "selected_index": 1
+    },
+    "Q19b": {
+      "selected_index": 1
+    },
+    "Q19c": {
+      "selected_index": 2
+    },
+    "Q19d": {
+      "selected_index": 0
+    },
+    "Q20": {
+      "selected_index": 3
+    },
+    "Q20b": {
+      "selected_index": 4
+    },
+    "Q13": {
+      "target": "btc",
+      "text": "比特幣沒有現金流，價格主要由供給上限和持有者的共識決定，波動比股票大很多。我會用很小的比例持有，當成高風險的衛星部位。",
+      "quality": "usable"
+    },
+    "Q14": {
+      "target": "btc",
+      "text": "不會改變。四成的跌幅在它的歷史裡出現過很多次，我在配置之前就假設會發生。真正會讓我改變看法的是監管或技術上的根本問題。",
+      "quality": "usable"
+    }
+  },
+  "scoring_layer": {
+    "capacity": 93.7,
+    "willingness": 100,
+    "competence": 100,
+    "competence_cap": 100,
+    "baseline_risk": 93.7,
+    "binding_constraint": "capacity",
+    "constraint_gaps": {
+      "capacity": 93.7,
+      "willingness": 100,
+      "competence_cap": 100,
+      "binding": "capacity",
+      "headroom": 6.299999999999997,
+      "headroom_vol": 0.008189999999999996
+    },
+    "emotional_state": {
+      "anxiety": 0,
+      "confidence": 13.333333333333334,
+      "deviation": 0,
+      "state": "calm"
+    },
+    "emotion_mult": 1,
+    "bias_index": 6.333333333333333,
+    "bias_penalty": 0,
+    "effective_risk": 93.7,
+    "investor_type": "Aggressive",
+    "target_vol": 0.17181000000000002,
+    "facets": {
+      "life_stage": 65,
+      "horizon": 100,
+      "liquidity": 100,
+      "concentration": 100,
+      "income_stability": 75,
+      "surplus": 100,
+      "burden": 100,
+      "disruption": 100,
+      "goal": 100,
+      "risk_tolerance": 100,
+      "risk_range": 100,
+      "knowledge": 100,
+      "experience": 100,
+      "tenure": 100
+    },
+    "behavior": {
+      "anxiety": {
+        "score": 0,
+        "tier": "low",
+        "evidence": [
+          "Q09「幾週才想到要看一次」（-10）"
+        ]
+      },
+      "loss_aversion": {
+        "score": 0,
+        "tier": "low",
+        "evidence": []
+      },
+      "overconfidence": {
+        "score": 3,
+        "tier": "low",
+        "evidence": [
+          "文字「比特幣沒有現金流，價格主要由供給上限和持有者的共識決定，波動比股票大很多」",
+          "文字「我會用很小的比例持有，當成高風險的衛星部位」",
+          "文字「真正會讓我改變看法的是監管或技術上的根本問題」"
+        ]
+      },
+      "herding": {
+        "score": 16,
+        "tier": "low",
+        "evidence": [
+          "Q10「查了他買的標的，最後自己決定買或不買」（+2）",
+          "Q10b「不買，我當初的理由沒有變」（-5）"
+        ]
+      },
+      "discipline": {
+        "score": 81.13207547169812,
+        "tier": "high",
+        "evidence": [
+          "Q08「不動，這筆錢本來就打算放長期」（+18）",
+          "Q09「幾週才想到要看一次」（+10）",
+          "Q10「查了他買的標的，最後自己決定買或不買」（+15）"
+        ]
+      },
+      "confidence": {
+        "score": 13.333333333333334,
+        "tier": "low",
+        "evidence": [
+          "Q12「overconfidenceInteraction」（+8）"
+        ]
+      },
+      "disposition": {
+        "score": 25,
+        "tier": "low",
+        "evidence": [
+          "Q11「差不多」（+10）",
+          "Q11b「賣賠錢的那筆，認賠出場」（-10）"
+        ]
+      }
+    },
+    "text_analysis": {
+      "analyzer": "rule_based",
+      "quality": {
+        "q13": "usable",
+        "q14": "usable"
+      },
+      "text_weight": 0.3,
+      "option_scores": {
+        "overconfidence": 0,
+        "herding": 16
+      },
+      "applied": {
+        "overconfidence": true,
+        "herding": false
+      },
+      "overconfidence": {
+        "score": 10,
+        "tier": "low",
+        "evidence": [
+          "比特幣沒有現金流，價格主要由供給上限和持有者的共識決定，波動比股票大很多",
+          "我會用很小的比例持有，當成高風險的衛星部位",
+          "真正會讓我改變看法的是監管或技術上的根本問題"
+        ]
+      },
+      "herding": {
+        "score": 0,
+        "tier": "low",
+        "evidence": []
+      },
+      "reasoning_mode": "mechanism",
+      "belief_rigidity": {
+        "score": 40,
+        "tier": "mid",
+        "evidence": []
+      },
+      "price_anchoring": {
+        "score": 10,
+        "tier": "low",
+        "evidence": []
+      },
+      "sentiment": {
+        "anxiety": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        },
+        "loss_aversion": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        },
+        "confidence": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        }
+      }
+    },
+    "behavioral_alert": false,
+    "alert_reasons": [],
+    "flags": [],
+    "guardrails": [],
+    "guardrail_trace": [],
+    "exemptions_applied": []
+  },
+  "presentation_layer": {
+    "mbti": "ENTJ",
+    "tone": "analytical"
+  },
+  "social_layer": null
+}
