@@ -11,7 +11,8 @@
     "agreement": "vite-node scripts/agreement.ts",
     "demo": "vite-node scripts/demo.ts",
     "sensitivity": "vite-node scripts/sensitivity.ts",
-    "distribution": "vite-node scripts/distribution.ts"
+    "distribution": "vite-node scripts/distribution.ts",
+    "personas": "vite-node scripts/personas.ts"
   },
   "dependencies": {
     "echarts": "^6.1.0",

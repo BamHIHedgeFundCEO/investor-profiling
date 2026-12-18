@@ -1,0 +1,21 @@
+export const pct = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;
+export const signedPct = (x: number, digits = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(digits)}%`;
+export const usd = (x: number, digits = 0) =>
+  `US$${x.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+
+export const REASON_LABELS: Record<string, string> = {
+  initial: '首次建倉',
+  quarterly_rebalance: '季度再平衡',
+  drift_band: '偏離門檻觸發',
+};
+
+/** Stable colours per ticker, shared by every chart and table. */
+export const TICKER_COLORS: Record<string, string> = {
+  QQQ: '#1d4ed8',
+  EWT: '#ea580c',
+  UFO: '#7c3aed',
+  NLR: '#0891b2',
+  IEF: '#db2777',
+  GLD: '#ca8a04',
+  XLE: '#475569',
+};

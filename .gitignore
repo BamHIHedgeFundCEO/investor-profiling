@@ -5,3 +5,8 @@ dist
 .env.*.local
 .vercel
 *.log
+
+# backtest (Python)
+__pycache__/
+.pytest_cache/
+backtest/.venv/

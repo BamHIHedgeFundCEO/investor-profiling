@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue';
 import { useSurveyStore } from '../../stores/survey';
-import { scenarios } from '../../lib/demo';
+import { runScenario, scenarios } from '../../lib/demo';
+import { personas } from '../../lib/personas';
+import { weights } from '../../lib/scoring/data';
 
 const survey = useSurveyStore();
 
@@ -19,7 +22,18 @@ const outputs = [
   '一個 0–100 的有效風險分數，和對應的投資人類型',
   '七項行為特徵的雷達圖：焦慮、損失趨避、過度自信、從眾、紀律、信心、處分效應',
   '針對你的執行護欄——在你最想違背計畫的時候，擋住你的規則',
+  '依你的分數配置的投資組合、再平衡規則，以及 2021 年至今的歷史回測與交易紀錄',
 ];
+
+// Example investors: their type is scored live from their answers, never stored.
+const personaTypes = ref<Record<string, string>>({});
+onMounted(async () => {
+  for (const p of personas) {
+    const s = (await runScenario(p)).scoring_layer;
+    const zh = weights.investor_types.find((t) => t.id === s.investor_type)?.zh ?? s.investor_type;
+    personaTypes.value = { ...personaTypes.value, [p.id]: `${zh}・${s.effective_risk.toFixed(1)} 分` };
+  }
+});
 </script>
 
 <template>
@@ -89,6 +103,29 @@ const outputs = [
         清除並重新開始
       </button>
     </div>
+    <!-- Example investors: public, unlike the demo set below. Each opens a full result
+         page (profile, portfolio, rebalancing, backtest) computed from the persona's
+         answers by the same engine a respondent goes through. -->
+    <section class="mt-10">
+      <h2 class="text-sm font-medium tracking-wide text-slate-500">先看看範例：五位投資人，五種配置</h2>
+      <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <li v-for="p in personas" :key="p.id">
+          <button
+            type="button"
+            class="h-full w-full rounded-lg border border-slate-200 bg-white p-4 text-left hover:border-teal-600 hover:bg-teal-50/40 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:outline-none"
+            @click="survey.loadDemo(p.id)"
+          >
+            <span class="flex items-baseline justify-between gap-2">
+              <span class="font-medium text-slate-900">{{ p.name }}</span>
+              <span class="text-xs text-teal-700">{{ personaTypes[p.id] ?? '' }}</span>
+            </span>
+            <span class="mt-1 block text-sm leading-relaxed text-slate-500">{{ p.desc }}</span>
+            <span class="mt-2 block text-xs font-medium text-teal-700">看{{ p.name }}的投資組合 →</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
     <!-- Demo entry. Pre-recorded responses, scored offline: a demonstration must not
          depend on the venue's network or on anyone typing 25 answers live.
          Hidden unless the URL asks for it (?demo), so a respondent never sees a

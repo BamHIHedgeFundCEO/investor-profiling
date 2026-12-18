@@ -1,0 +1,275 @@
+{
+  "persona_name": "子豪",
+  "schema_version": "1.3",
+  "item_bank_version": "1.10.0",
+  "timestamp": "2026-09-30T00:00:00.000Z",
+  "responses": {
+    "Q00": {
+      "selected_index": 1
+    },
+    "Q01": {
+      "selected_index": 4
+    },
+    "Q02": {
+      "selected_index": 3
+    },
+    "Q03": {
+      "selected_index": 2
+    },
+    "Q04": {
+      "selected_index": 2
+    },
+    "Q05": {
+      "selected_index": 3
+    },
+    "Q06": {
+      "selected_index": 2
+    },
+    "Q07": {
+      "selected_index": 2
+    },
+    "Q08": {
+      "selected_index": 2
+    },
+    "Q09": {
+      "selected_index": 2
+    },
+    "Q10": {
+      "selected_index": 3
+    },
+    "Q10b": {
+      "selected_index": 3
+    },
+    "AC1": {
+      "selected_index": 2
+    },
+    "Q11": {
+      "selected_index": 1
+    },
+    "Q11b": {
+      "selected_index": 2
+    },
+    "Q12a": {
+      "selected_index": 1
+    },
+    "Q12b": {
+      "selected_index": 1
+    },
+    "Q21": {
+      "selected_index": 3
+    },
+    "Q15": {
+      "selected_index": 3
+    },
+    "Q15b": {
+      "selected_index": 2
+    },
+    "Q16": {
+      "selected_index": 1
+    },
+    "Q17": {
+      "selected_index": 1
+    },
+    "Q18": {
+      "selected_index": 1
+    },
+    "Q19a": {
+      "selected_index": 1
+    },
+    "Q19b": {
+      "selected_index": 1
+    },
+    "Q19c": {
+      "selected_index": 2
+    },
+    "Q19d": {
+      "selected_index": 0
+    },
+    "Q20": {
+      "selected_index": 3
+    },
+    "Q20b": {
+      "selected_index": 3
+    },
+    "Q13": {
+      "target": "ai",
+      "text": "AI 硬體的需求來自資料中心的資本支出，這幾年的營收成長是實際發生的。但估值很高，我會用指數型基金持有，佔股票部位的一部分。",
+      "quality": "usable"
+    },
+    "Q14": {
+      "target": "ai",
+      "text": "不會改變長期看法。估值回檔三成在科技股很常見，只要資本支出的趨勢沒有反轉，我會照計畫定期投入，不會因為價格停下來。",
+      "quality": "usable"
+    }
+  },
+  "scoring_layer": {
+    "capacity": 90.68,
+    "willingness": 73.75,
+    "competence": 93.75,
+    "competence_cap": 97.1875,
+    "baseline_risk": 73.75,
+    "binding_constraint": "willingness",
+    "constraint_gaps": {
+      "capacity": 90.68,
+      "willingness": 73.75,
+      "competence_cap": 97.1875,
+      "binding": "willingness",
+      "headroom": 16.930000000000007,
+      "headroom_vol": 0.022009000000000008
+    },
+    "emotional_state": {
+      "anxiety": 0,
+      "confidence": 13.333333333333334,
+      "deviation": 0,
+      "state": "calm"
+    },
+    "emotion_mult": 1,
+    "bias_index": 9,
+    "bias_penalty": 0,
+    "effective_risk": 73.75,
+    "investor_type": "Growth",
+    "target_vol": 0.14587500000000003,
+    "facets": {
+      "life_stage": 85,
+      "horizon": 100,
+      "liquidity": 100,
+      "concentration": 67,
+      "income_stability": 75,
+      "surplus": 100,
+      "burden": 100,
+      "disruption": 100,
+      "goal": 100,
+      "risk_tolerance": 75,
+      "risk_range": 50,
+      "knowledge": 100,
+      "experience": 100,
+      "tenure": 75
+    },
+    "behavior": {
+      "anxiety": {
+        "score": 0,
+        "tier": "low",
+        "evidence": [
+          "Q09「幾週才想到要看一次」（-10）"
+        ]
+      },
+      "loss_aversion": {
+        "score": 8,
+        "tier": "low",
+        "evidence": [
+          "Q18「1.5 萬」（+8）"
+        ]
+      },
+      "overconfidence": {
+        "score": 3,
+        "tier": "low",
+        "evidence": [
+          "文字「AI 硬體的需求來自資料中心的資本支出，這幾年的營收成長是實際發生的」",
+          "文字「但估值很高，我會用指數型基金持有，佔股票部位的一部分」",
+          "文字「估值回檔三成在科技股很常見，只要資本支出的趨勢沒有反轉，我會照計畫定期投入，不會因為價格停下來」"
+        ]
+      },
+      "herding": {
+        "score": 16,
+        "tier": "low",
+        "evidence": [
+          "Q10「查了他買的標的，最後自己決定買或不買」（+2）",
+          "Q10b「不買，我當初的理由沒有變」（-5）"
+        ]
+      },
+      "discipline": {
+        "score": 81.13207547169812,
+        "tier": "high",
+        "evidence": [
+          "Q08「不動，這筆錢本來就打算放長期」（+18）",
+          "Q09「幾週才想到要看一次」（+10）",
+          "Q10「查了他買的標的，最後自己決定買或不買」（+15）"
+        ]
+      },
+      "confidence": {
+        "score": 13.333333333333334,
+        "tier": "low",
+        "evidence": [
+          "Q12「overconfidenceInteraction」（+8）"
+        ]
+      },
+      "disposition": {
+        "score": 25,
+        "tier": "low",
+        "evidence": [
+          "Q11「差不多」（+10）",
+          "Q11b「賣賠錢的那筆，認賠出場」（-10）"
+        ]
+      }
+    },
+    "text_analysis": {
+      "analyzer": "rule_based",
+      "quality": {
+        "q13": "usable",
+        "q14": "usable"
+      },
+      "text_weight": 0.3,
+      "option_scores": {
+        "overconfidence": 0,
+        "herding": 16
+      },
+      "applied": {
+        "overconfidence": true,
+        "herding": false
+      },
+      "overconfidence": {
+        "score": 10,
+        "tier": "low",
+        "evidence": [
+          "AI 硬體的需求來自資料中心的資本支出，這幾年的營收成長是實際發生的",
+          "但估值很高，我會用指數型基金持有，佔股票部位的一部分",
+          "估值回檔三成在科技股很常見，只要資本支出的趨勢沒有反轉，我會照計畫定期投入，不會因為價格停下來"
+        ]
+      },
+      "herding": {
+        "score": 0,
+        "tier": "low",
+        "evidence": []
+      },
+      "reasoning_mode": "mechanism",
+      "belief_rigidity": {
+        "score": 40,
+        "tier": "mid",
+        "evidence": []
+      },
+      "price_anchoring": {
+        "score": 10,
+        "tier": "low",
+        "evidence": []
+      },
+      "sentiment": {
+        "anxiety": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        },
+        "loss_aversion": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        },
+        "confidence": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        }
+      }
+    },
+    "behavioral_alert": false,
+    "alert_reasons": [],
+    "flags": [],
+    "guardrails": [],
+    "guardrail_trace": [],
+    "exemptions_applied": []
+  },
+  "presentation_layer": {
+    "mbti": "INTP",
+    "tone": "analytical"
+  },
+  "social_layer": null
+}

@@ -1,0 +1,281 @@
+{
+  "persona_name": "小晴",
+  "schema_version": "1.3",
+  "item_bank_version": "1.10.0",
+  "timestamp": "2026-09-30T00:00:00.000Z",
+  "responses": {
+    "Q00": {
+      "selected_index": 1
+    },
+    "Q01": {
+      "selected_index": 2
+    },
+    "Q02": {
+      "selected_index": 2
+    },
+    "Q03": {
+      "selected_index": 2
+    },
+    "Q04": {
+      "selected_index": 2
+    },
+    "Q05": {
+      "selected_index": 2
+    },
+    "Q06": {
+      "selected_index": 2
+    },
+    "Q07": {
+      "selected_index": 1
+    },
+    "Q08": {
+      "selected_index": 2
+    },
+    "Q09": {
+      "selected_index": 1
+    },
+    "Q10": {
+      "selected_index": 2
+    },
+    "Q10b": {
+      "selected_index": 3
+    },
+    "AC1": {
+      "selected_index": 2
+    },
+    "Q11": {
+      "selected_index": 1
+    },
+    "Q11b": {
+      "selected_index": 1
+    },
+    "Q12a": {
+      "selected_index": 1
+    },
+    "Q12b": {
+      "selected_index": 0
+    },
+    "Q21": {
+      "selected_index": 1
+    },
+    "Q15": {
+      "selected_index": 1
+    },
+    "Q15b": {
+      "selected_index": 1
+    },
+    "Q16": {
+      "selected_index": 0
+    },
+    "Q17": {
+      "selected_index": 1
+    },
+    "Q18": {
+      "selected_index": 2
+    },
+    "Q19a": {
+      "selected_index": 1
+    },
+    "Q19b": {
+      "selected_index": 1
+    },
+    "Q19c": {
+      "selected_index": 2
+    },
+    "Q19d": {
+      "selected_index": 0
+    },
+    "Q20": {
+      "selected_index": 1
+    },
+    "Q20b": {
+      "selected_index": 2
+    },
+    "Q13": {
+      "target": "ai",
+      "text": "AI 需求是真的，但很多公司的估值已經先反映了好幾年的成長。我會透過大盤型的基金間接持有，不會單押一家公司。",
+      "quality": "usable"
+    },
+    "Q14": {
+      "target": "ai",
+      "text": "看法不太會變，估值修正本來就可能發生。我會先確認這筆錢的用途和時間沒有改變，再決定要不要照原本的比例補回去。",
+      "quality": "usable"
+    }
+  },
+  "scoring_layer": {
+    "capacity": 67.94,
+    "willingness": 27,
+    "competence": 63,
+    "competence_cap": 83.35,
+    "baseline_risk": 27,
+    "binding_constraint": "willingness",
+    "constraint_gaps": {
+      "capacity": 67.94,
+      "willingness": 27,
+      "competence_cap": 83.35,
+      "binding": "willingness",
+      "headroom": 40.94,
+      "headroom_vol": 0.053222
+    },
+    "emotional_state": {
+      "anxiety": 33.84615384615385,
+      "confidence": 13.333333333333334,
+      "deviation": 0,
+      "state": "calm"
+    },
+    "emotion_mult": 1,
+    "bias_index": 14.333333333333334,
+    "bias_penalty": 0,
+    "effective_risk": 27,
+    "investor_type": "Moderately Conservative",
+    "target_vol": 0.08510000000000001,
+    "facets": {
+      "life_stage": 85,
+      "horizon": 50,
+      "liquidity": 67,
+      "concentration": 67,
+      "income_stability": 75,
+      "surplus": 67,
+      "burden": 100,
+      "disruption": 50,
+      "goal": 33,
+      "risk_tolerance": 25,
+      "risk_range": 25,
+      "knowledge": 100,
+      "experience": 30,
+      "tenure": 50
+    },
+    "behavior": {
+      "anxiety": {
+        "score": 33.84615384615385,
+        "tier": "low",
+        "evidence": [
+          "Q09「一天看一次，會留意但不太受影響」（+12）"
+        ]
+      },
+      "loss_aversion": {
+        "score": 40,
+        "tier": "mid",
+        "evidence": [
+          "Q16_17「reflectionEffect」（+25）",
+          "Q18「2 萬」（+15）"
+        ]
+      },
+      "overconfidence": {
+        "score": 3,
+        "tier": "low",
+        "evidence": [
+          "文字「AI 需求是真的，但很多公司的估值已經先反映了好幾年的成長」",
+          "文字「看法不太會變，估值修正本來就可能發生」",
+          "文字「我會先確認這筆錢的用途和時間沒有改變，再決定要不要照原本的比例補回去」"
+        ]
+      },
+      "herding": {
+        "score": 0,
+        "tier": "low",
+        "evidence": [
+          "Q10「沒有特別反應，我們買的東西本來就不一樣」（-10）",
+          "Q10b「不買，我當初的理由沒有變」（-5）"
+        ]
+      },
+      "discipline": {
+        "score": 71.69811320754717,
+        "tier": "high",
+        "evidence": [
+          "Q08「不動，這筆錢本來就打算放長期」（+18）",
+          "Q10「沒有特別反應，我們買的東西本來就不一樣」（+20）"
+        ]
+      },
+      "confidence": {
+        "score": 13.333333333333334,
+        "tier": "low",
+        "evidence": [
+          "Q12「overconfidenceInteraction」（+8）"
+        ]
+      },
+      "disposition": {
+        "score": 50,
+        "tier": "mid",
+        "evidence": [
+          "Q11「差不多」（+10）",
+          "Q11b「各賣一半」（+10）"
+        ]
+      }
+    },
+    "text_analysis": {
+      "analyzer": "rule_based",
+      "quality": {
+        "q13": "usable",
+        "q14": "usable"
+      },
+      "text_weight": 0.3,
+      "option_scores": {
+        "overconfidence": 0,
+        "herding": 0
+      },
+      "applied": {
+        "overconfidence": true,
+        "herding": false
+      },
+      "overconfidence": {
+        "score": 10,
+        "tier": "low",
+        "evidence": [
+          "AI 需求是真的，但很多公司的估值已經先反映了好幾年的成長",
+          "看法不太會變，估值修正本來就可能發生",
+          "我會先確認這筆錢的用途和時間沒有改變，再決定要不要照原本的比例補回去"
+        ]
+      },
+      "herding": {
+        "score": 0,
+        "tier": "low",
+        "evidence": []
+      },
+      "reasoning_mode": "mechanism",
+      "belief_rigidity": {
+        "score": 8,
+        "tier": "low",
+        "evidence": []
+      },
+      "price_anchoring": {
+        "score": 0,
+        "tier": "low",
+        "evidence": []
+      },
+      "sentiment": {
+        "anxiety": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        },
+        "loss_aversion": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        },
+        "confidence": {
+          "score": 50,
+          "tier": "mid",
+          "evidence": []
+        }
+      }
+    },
+    "behavioral_alert": true,
+    "alert_reasons": [
+      {
+        "kind": "capacity_willingness_gap"
+      }
+    ],
+    "flags": [
+      "capacity_willingness_gap"
+    ],
+    "guardrails": [],
+    "guardrail_trace": [],
+    "exemptions_applied": []
+  },
+  "presentation_layer": {
+    "mbti": "ENFJ",
+    "tone": "diplomatic"
+  },
+  "social_layer": null
+}

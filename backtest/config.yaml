@@ -1,0 +1,82 @@
+# Single source of truth for the backtest. Change a number here, rerun, and the
+# outputs change; nothing is hard-coded in robo/.
+
+universe: [QQQ, EWT, UFO, NLR, IEF, GLD, XLE]   # same 7 ETFs as Assignment 2-4
+
+asset_info:                         # shown on the website
+  QQQ: {name: "美國科技股（Nasdaq-100）", role: "長期成長的主力"}
+  EWT: {name: "台灣股市", role: "半導體供應鏈與區域成長"}
+  UFO: {name: "太空產業", role: "主題型衛星部位"}
+  NLR: {name: "核能與鈾礦", role: "主題型衛星部位"}
+  IEF: {name: "美國中期公債", role: "降低波動的穩定器"}
+  GLD: {name: "黃金", role: "與股票相關性低的分散工具"}
+  XLE: {name: "美國能源股", role: "對抗通膨與能源循環"}
+
+data:
+  download_start: "2019-04-01"
+  download_end: "2026-10-01"        # exclusive
+  sample_start: "2019-04-11"        # first day all 7 have a price (UFO listed 2019-04)
+  risk_free_ticker: "^IRX"          # 13-week T-bill; cash earns this, Sharpe subtracts it
+
+backtest:
+  initial_capital: 1000000          # USD
+  first_signal: "2020-12-31"        # needs >= min_history_days of returns before it
+  end: "2026-09-30"
+  rebalance: quarterly              # signal on the last trading day of Mar/Jun/Sep/Dec
+  execution_lag_days: 1             # decide on close of t, trade on close of t+1
+  cost_bps: 10                      # one-way, on traded notional (commission + slippage)
+  drift_band: 0.05                  # between quarters: rebalance if any asset is >= 5pp off target
+  min_trade_weight: 0.005           # skip a ticker's trade if |target - current| < 0.5%
+  min_history_days: 252
+  window: expanding                 # expanding | rolling
+  rolling_days: 756                 # used only when window: rolling
+
+model:
+  annualization: 252
+  delta: 2.5                        # risk aversion for reverse optimisation (A4)
+  tau: 0.05                         # uncertainty of the prior (A4)
+  max_weight: 1.0                   # per-asset cap; 1.0 = no cap (A3)
+  # Market weights for the BL prior: each ETF's share of the 7 ETFs' total AUM.
+  # These are the A4 report's numbers, which used LATEST AUM -> mild look-ahead.
+  # TODO: replace with AUM as of 2024-12-31 (or per rebalance date) if available.
+  market_weights_source: "Assignment 4 report, latest AUM (look-ahead, see README)"
+  market_weights: {QQQ: 66.0, EWT: 2.0, UFO: 0.1, NLR: 0.4, IEF: 6.0, GLD: 19.0, XLE: 7.0}
+
+# Black-Litterman views, point-in-time. On each signal date the engine uses the most
+# recent vintage whose available_from <= that date; before the first vintage it uses
+# the prior alone (BL == market-implied returns, no views).
+views:
+  - name: "J.P. Morgan LTCMA 2025"
+    as_of: "2024-09-30"
+    available_from: "2024-10-31"    # conservative: first used at the 2024-12-31 signal
+    forecasts_pct:                  # USD, arithmetic, 10-15y; ETF mapping as in A4
+      GLD: 5.31                     # Gold
+      IEF: 3.85                     # US intermediate Treasuries
+      QQQ: 7.91                     # US large cap (proxy)
+      EWT: 9.15                     # Asia ex-Japan equity (proxy)
+    relative:                       # Q = forecast[long] - forecast[short]
+      - {long: GLD, short: IEF, confidence: 0.60}
+      - {long: QQQ, short: IEF, confidence: 0.50}
+      - {long: EWT, short: QQQ, confidence: 0.30}
+  # TODO: add the 2021-2024 and 2026 LTCMA vintages in the same format so that
+  # 2021-2024 rebalances also carry views instead of falling back to the prior.
+
+# Who gets a portfolio. target_vol comes from the repo's own src/data/weights.json
+# (sigma* = min + score/100 * span), so the mapping cannot drift from the questionnaire.
+investors:
+  - {id: conservative,  label: "保守型 (10)",      score: 10}
+  - {id: mod_conserv,   label: "穩健保守型 (30)",  score: 30}
+  - {id: balanced,      label: "穩健型 (50)",      score: 50}
+  - {id: growth,        label: "成長型 (70)",      score: 70}
+  - {id: aggressive,    label: "積極型 (90)",      score: 90}
+  - {id: real_calm,     label: "實際問卷-平靜版",  score: 65.5}
+  - {id: real_panic,    label: "實際問卷-恐慌版",  score: 55.7}
+# Any questionnaire export dropped into profiles/*.json is added automatically
+# (the five example investors are written there by `npm run personas`).
+# Every investor gets the portfolio of round_half_up(score): see profile.product_score.
+
+strategies: [bl, mvo]               # bl: BL posterior; mvo: historical mean (A3)
+
+benchmarks:
+  market: market_weights            # the BL prior's portfolio, rebalanced quarterly
+  "60/40": {QQQ: 0.60, IEF: 0.40}
