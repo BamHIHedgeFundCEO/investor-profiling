@@ -135,18 +135,9 @@ const cashW = computed(() => doc.value?.current.weights[CASH] ?? 0);
           往右代表起伏越大、往上代表預期報酬越高。每一個點都是一種配置方式，越往左上越划算。
         </p>
         <FrontierChart class="mt-3" :index="index" :doc="doc" :who="who ?? '你'" />
-        <ul class="mt-2 space-y-1 text-sm leading-relaxed text-slate-600">
-          <li><span class="font-medium text-slate-500">虛線</span>：只用 7 檔 ETF，在每一種起伏下能做到的最高報酬。</li>
-          <li>
-            <span class="font-medium text-teal-700">實線</span>：再加入現金之後。從「現金」連到
-            <span class="font-medium text-teal-700">◇ 最佳風險組合</span>（起伏 ±{{ pct(index.frontier.tangency.vol) }}、預期 {{ pct(index.frontier.tangency.ret) }}）的直線，在◇左邊都比虛線高：同樣的起伏，報酬更高；過了◇，兩條線就重疊了（風險要更高，只能多放股票類 ETF）。垂直的點線是{{ who ?? '你' }}能接受的起伏。
-          </li>
-          <li>
-            <span class="font-medium text-amber-600">★ {{ who ?? '你' }}</span>：起伏 ±{{ pct(doc.current.exp_vol) }}、預期 {{ pct(doc.current.exp_return) }}，<template v-if="doc.current.exp_vol < index.frontier.tangency.vol - 1e-4">落在這條直線上 ——「最佳風險組合」放 {{ pct(1 - cashW, 0) }}、現金放 {{ pct(cashW, 0) }}。</template>
-            <template v-else>已經超過最佳風險組合的起伏，所以不放現金，改多放股票類 ETF 來換取更高的報酬。</template>
-          </li>
-        </ul>
-        <p class="mt-2 text-xs text-slate-500">預期報酬是 {{ index.frontier.as_of }} 的模型估計（Black–Litterman），不是保證。</p>
+        <p class="mt-2 text-sm leading-relaxed text-slate-600">
+          <span class="font-medium text-amber-600">★</span> 是{{ who ?? '你' }}的位置：<template v-if="doc.current.exp_vol < index.frontier.tangency.vol - 1e-4">◇ 最佳風險組合放 {{ pct(1 - cashW, 0) }}、現金放 {{ pct(cashW, 0) }}。</template><template v-else>能接受的起伏比 ◇ 最佳風險組合大，所以不放現金。</template>
+        </p>
       </div>
 
       <PortfolioFit :doc="doc" :s="s" :who="who ?? '你'" :owner="owner" />
