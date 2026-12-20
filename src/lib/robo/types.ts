@@ -60,6 +60,8 @@ export interface RoboIndex {
   };
   backtest: { first_signal: string; end: string; initial_capital: number };
   benchmarks: Record<string, { weights: Weights; metrics: BacktestMetrics; equity: Point[] }>;
+  /** investor type (zh) -> key in benchmarks: the stock/bond mix that type is compared with */
+  type_benchmark: Record<string, string>;
   views: { name: string; available_from: string }[];
 }
 

@@ -93,6 +93,7 @@ def main() -> None:
         "backtest": {"first_signal": bt["first_signal"], "end": bt["end"],
                      "initial_capital": bt["initial_capital"]},
         "benchmarks": benches,
+        "type_benchmark": cfg["type_benchmark"],
         "views": [{"name": v["name"], "available_from": v["available_from"]}
                   for v in cfg.get("views", [])],
         "provenance": {

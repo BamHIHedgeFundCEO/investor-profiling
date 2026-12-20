@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import type { ScoringLayer } from '../../lib/scoring/types';
 import type { RoboIndex, ScoreDoc } from '../../lib/robo/types';
 import { driftReport, planRebalance, type Plan } from '../../lib/robo/rebalance';
-import { pct, signedPct, usd, TICKER_COLORS } from '../../lib/robo/format';
+import { pct, usd, TICKER_COLORS } from '../../lib/robo/format';
 
 const props = defineProps<{ index: RoboIndex; doc: ScoreDoc; s: ScoringLayer; owner: string }>();
 
@@ -16,8 +16,17 @@ const recent = computed(() => props.doc.history.slice(-4));
 const shown = computed(() =>
   props.index.universe.map((a) => a.ticker).filter((t) => recent.value.some((h) => (h.weights[t] ?? 0) >= 0.005)),
 );
-const driftDates = computed(() => [...new Set(props.doc.trades.filter((t) => t.reason === 'drift_band').map((t) => t.trade_date))]);
+const datesOf = (reason: string) => [...new Set(props.doc.trades.filter((t) => t.reason === reason).map((t) => t.trade_date))];
+const driftDates = computed(() => datesOf('drift_band'));
+const quarterlyDates = computed(() => datesOf('quarterly_rebalance'));
 const driftYears = computed(() => [...new Set(driftDates.value.map((d) => d.slice(0, 4)))].join('、'));
+
+// A concrete example on the portfolio's own largest holding: the band it may move in.
+const biggest = computed(() => {
+  const [t, w] = Object.entries(props.doc.current.weights).sort((a, b) => b[1] - a[1])[0]!;
+  const band = p.value.drift_band;
+  return { ticker: t, name: name(t), target: w, lo: Math.max(w - band, 0), hi: Math.min(w + band, 1) };
+});
 
 // ── calculator ──
 const values = reactive<Record<string, number>>(Object.fromEntries(props.index.universe.map((a) => [a.ticker, 0])));
@@ -50,66 +59,88 @@ function compute() {
 
 <template>
   <div class="mt-8 border-t border-slate-200 pt-6">
-    <h3 class="font-semibold text-slate-900">再平衡機制</h3>
-    <p class="mt-1 text-sm leading-relaxed text-slate-500">
-      市場漲跌會讓各資產的比例慢慢偏離目標。系統用兩種方式把{{ owner }}組合拉回來，回測用的也是完全相同的規則。
+    <h3 class="text-lg font-semibold text-slate-900">什麼時候會調整？（再平衡）</h3>
+    <p class="mt-1 leading-relaxed text-slate-600">
+      股票漲多了、公債跌了，組合的比例就會慢慢跑掉。機器人只在兩種時候把它調回來：
     </p>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-2">
       <div class="rounded-lg border border-slate-200 p-4">
-        <p class="font-medium text-slate-900">① 每季定期檢視</p>
+        <p class="font-medium text-slate-900">① 每季檢查一次</p>
         <p class="mt-1 text-sm leading-relaxed text-slate-600">
-          每季最後一個交易日，用當時看得到的資料重新估計，更新目標比例，隔天收盤下單。下一次檢視：<span class="font-medium text-slate-800">{{ index.next_review }}</span>。
+          每年 3、6、9、12 月底檢查，順便用最新資料更新目標比例。下一次：<span class="font-medium text-slate-800">{{ index.next_review }}</span>
         </p>
       </div>
       <div class="rounded-lg border border-slate-200 p-4">
-        <p class="font-medium text-slate-900">② 偏離門檻觸發</p>
+        <p class="font-medium text-slate-900">② 跑掉太多就提早調</p>
         <p class="mt-1 text-sm leading-relaxed text-slate-600">
-          兩次檢視之間，只要任一資產偏離目標達 {{ pct(p.drift_band, 0) }}（例如目標 30%、實際變成 35%），隔天就調回目標，不等到季底。
+          任何一檔比目標多或少 {{ pct(p.drift_band, 0) }} 以上，不等季底，隔天就調回來。
         </p>
       </div>
     </div>
-    <ul class="mt-3 space-y-1 text-xs leading-relaxed text-slate-500">
-      <li>· 差距小於 {{ pct(p.min_trade_weight) }} 的資產不交易，避免為了零頭付手續費。</li>
-      <li>· 只買賣整股；每筆交易計入 {{ p.cost_bps }} bps（{{ pct(p.cost_bps / 1e4, 2) }}）的手續費與滑價。</li>
-      <li v-if="driftDates.length">
-        · 在回測期間，這個組合的偏離門檻觸發了 {{ driftDates.length }} 次（{{ driftYears }} 年）。每次都是賣出比例超標的資產、補足比例不足的資產。
-      </li>
-      <li v-else>· 在回測期間，這個組合的偏離從未達到門檻，所有調整都在季度檢視時完成。</li>
-      <li v-if="lockedByGuardrail">· {{ owner }}護欄包含「固定每季再平衡」：除了上面兩種情況，不會因為市場消息臨時調整。</li>
-    </ul>
 
-    <p class="mt-5 text-sm font-medium text-slate-700">最近四次季度檢視的目標比例</p>
-    <div class="mt-2 overflow-x-auto">
-      <table class="w-full min-w-[28rem] text-sm">
-        <thead>
-          <tr class="border-b border-slate-200 text-left text-xs text-slate-500">
-            <th class="py-1.5 font-medium">檢視日</th>
-            <th v-for="t in shown" :key="t" class="py-1.5 text-right font-medium">{{ t }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="h in recent" :key="h.signal_date" class="border-b border-slate-100">
-            <td class="py-1.5 text-slate-600 tabular-nums">{{ h.signal_date }}</td>
-            <td v-for="t in shown" :key="t" class="py-1.5 text-right tabular-nums">{{ pct(h.weights[t] ?? 0) }}</td>
-          </tr>
-          <tr class="bg-teal-50/60">
-            <td class="py-1.5 font-medium text-teal-800 tabular-nums">{{ doc.current.as_of }}（目前）</td>
-            <td v-for="t in shown" :key="t" class="py-1.5 text-right font-medium text-teal-800 tabular-nums">
-              {{ pct(doc.current.weights[t] ?? 0) }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- The band on the portfolio's own largest holding -->
+    <div class="mt-4 rounded-lg bg-slate-50 p-4">
+      <p class="text-sm text-slate-700">
+        以{{ owner }}最大的持股 <span class="font-medium">{{ biggest.name }}（{{ biggest.ticker }}）</span>為例，目標 {{ pct(biggest.target, 0) }}：
+      </p>
+      <div class="relative mt-3 h-2.5 rounded-full bg-amber-200/70">
+        <div
+          class="absolute inset-y-0 rounded-full bg-teal-600/80"
+          :style="{ left: `${biggest.lo * 100}%`, width: `${(biggest.hi - biggest.lo) * 100}%` }"
+        />
+        <div class="absolute -top-1 h-4.5 w-0.5 bg-slate-900" :style="{ left: `${biggest.target * 100}%` }" />
+      </div>
+      <div class="mt-1.5 flex justify-between text-[11px] text-slate-400 tabular-nums"><span>0%</span><span>100%</span></div>
+      <p class="mt-1 text-sm leading-relaxed text-slate-600">
+        比例在 <span class="font-medium text-teal-800">{{ pct(biggest.lo, 0) }}～{{ pct(biggest.hi, 0) }}</span> 之間就不動；
+        跑出這個範圍（黃色區），就賣掉多的、買回少的。
+      </p>
     </div>
 
+    <p class="mt-4 text-sm leading-relaxed text-slate-600">
+      2021 年到現在，{{ owner }}組合一共調整了 <span class="font-semibold text-slate-900">{{ quarterlyDates.length + driftDates.length }} 次</span>：
+      季度檢查 {{ quarterlyDates.length }} 次<template v-if="driftDates.length">、提早調整 {{ driftDates.length }} 次（{{ driftYears }} 年）</template><template v-else>，從來沒有跑掉到需要提早調整</template>。
+      <template v-if="lockedByGuardrail">{{ owner }}護欄要求「固定每季再平衡」：除了這兩種情況，不會因為新聞臨時改動。</template>
+    </p>
+
+    <details class="group mt-4 rounded-lg border border-slate-200">
+      <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">最近四次檢查的目標比例</summary>
+      <div class="overflow-x-auto px-4 pb-3">
+        <table class="w-full min-w-[28rem] text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-left text-xs text-slate-500">
+              <th class="py-1.5 font-medium">檢查日</th>
+              <th v-for="t in shown" :key="t" class="py-1.5 text-right font-medium">{{ t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="h in recent" :key="h.signal_date" class="border-b border-slate-100">
+              <td class="py-1.5 text-slate-600 tabular-nums">{{ h.signal_date }}</td>
+              <td v-for="t in shown" :key="t" class="py-1.5 text-right tabular-nums">{{ pct(h.weights[t] ?? 0) }}</td>
+            </tr>
+            <tr class="bg-teal-50/60">
+              <td class="py-1.5 font-medium text-teal-800 tabular-nums">{{ doc.current.as_of }}（目前）</td>
+              <td v-for="t in shown" :key="t" class="py-1.5 text-right font-medium text-teal-800 tabular-nums">
+                {{ pct(doc.current.weights[t] ?? 0) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="mt-2 text-xs text-slate-500">
+          細節：差距小於 {{ pct(p.min_trade_weight) }} 的不交易（避免為零頭付手續費）；只買賣整股；每筆交易扣 {{ pct(p.cost_bps / 1e4, 2) }} 手續費與滑價。
+        </p>
+      </div>
+    </details>
+
     <!-- calculator -->
-    <div class="mt-6 rounded-lg bg-slate-50 p-4 sm:p-5">
-      <p class="font-medium text-slate-900">再平衡試算</p>
-      <p class="mt-1 text-sm text-slate-500">輸入目前各資產的市值（美元），系統會檢查是否觸發門檻，並列出要買賣的股數。價格採 {{ index.as_of }} 收盤。</p>
+    <details class="mt-3 rounded-lg border border-slate-200">
+      <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">自己試算：我現在的持股要不要調？</summary>
+      <div class="px-4 pb-4">
+      <p class="text-sm text-slate-500">輸入目前每一檔的市值（美元），就會告訴你要不要調、要買賣幾股。價格用 {{ index.as_of }} 收盤價。</p>
       <div class="mt-3 flex flex-wrap gap-2">
         <button type="button" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100" @click="fillDrifted">
-          填入範例：照目標投入 10 萬美元後，股票漲 25%、公債跌 5%
+          填入範例：投入 10 萬美元後，股票漲 25%、公債跌 5%
         </button>
         <button type="button" class="rounded-md px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60" @click="clearAll">清空</button>
       </div>
@@ -128,12 +159,12 @@ function compute() {
       </div>
 
       <div v-if="report.total > 0" class="mt-4 text-sm">
-        <p :class="report.triggered ? 'text-amber-800' : 'text-slate-600'">
-          最大偏離 {{ pct(report.maxDrift) }}：{{ report.triggered ? `已達 ${pct(p.drift_band, 0)} 門檻，應該再平衡。` : `未達 ${pct(p.drift_band, 0)} 門檻，可以等到 ${index.next_review} 季度檢視。` }}
+        <p :class="report.triggered ? 'font-medium text-amber-800' : 'text-slate-600'">
+          {{ report.triggered ? `要調整：有資產跑掉 ${pct(report.maxDrift)}，超過 ${pct(p.drift_band, 0)}。` : `先不用調：最多只跑掉 ${pct(report.maxDrift)}，還沒到 ${pct(p.drift_band, 0)}，等 ${index.next_review} 季度檢查即可。` }}
         </p>
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
           <span v-for="r in report.rows.filter((x) => x.value > 0 || x.target >= 0.005)" :key="r.ticker" class="tabular-nums">
-            {{ r.ticker }} {{ pct(r.weight) }} / 目標 {{ pct(r.target) }}（{{ signedPct(r.drift) }}）
+            {{ r.ticker }} 目前 {{ pct(r.weight) }}／目標 {{ pct(r.target) }}
           </span>
         </div>
       </div>
@@ -144,15 +175,15 @@ function compute() {
         :disabled="report.total + newCash <= 0"
         @click="compute"
       >
-        算出調回目標的交易清單
+        列出要買賣什麼
       </button>
 
       <div v-if="plan" class="mt-4">
-        <p v-if="!plan.trades.length" class="text-sm text-slate-600">每項資產都已接近目標，不需要交易。</p>
+        <p v-if="!plan.trades.length" class="text-sm text-slate-600">每一檔都已接近目標，不需要交易。</p>
         <p v-else-if="!report.triggered && newCash <= 0" class="mb-2 text-xs text-slate-500">
-          還沒達到門檻，系統會等到季度檢視才調整。下面是「如果現在就調回目標」的清單，僅供參考。
+          還沒到門檻，機器人會等季度檢查才調。下面是「如果現在就調」的清單，僅供參考。
         </p>
-        <table v-else class="w-full text-sm">
+        <table v-if="plan.trades.length" class="w-full text-sm">
           <thead>
             <tr class="border-b border-slate-200 text-left text-xs text-slate-500">
               <th class="py-1.5 font-medium">動作</th>
@@ -173,10 +204,11 @@ function compute() {
           </tbody>
         </table>
         <p v-if="plan.trades.length" class="mt-2 text-xs text-slate-500">
-          預估手續費 {{ usd(plan.totalCost, 2) }}，交易後剩餘現金 {{ usd(plan.cashLeft, 2) }}。調整後：
+          預估手續費 {{ usd(plan.totalCost, 2) }}，剩餘現金 {{ usd(plan.cashLeft, 2) }}。調整後：
           {{ plan.after.filter((a) => a.target >= 0.005 || a.value > 0).map((a) => `${a.ticker} ${pct(a.weight)}`).join('、') }}。
         </p>
       </div>
-    </div>
+      </div>
+    </details>
   </div>
 </template>

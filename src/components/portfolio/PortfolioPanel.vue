@@ -49,9 +49,10 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
     <p v-else-if="!doc || !index" class="mt-3 text-sm text-slate-500">載入中…</p>
 
     <template v-else>
-      <p class="mt-1 text-sm leading-relaxed text-slate-500">
-        風險分數 {{ s.effective_risk.toFixed(1) }} 分，對應以 {{ score }} 分預先計算的組合（{{ doc.investor_type }}）。
-        依 {{ index.as_of }} 收盤資料，以 Black–Litterman 模型估計報酬，在可承受的波動以內選出預期報酬最高的配置。
+      <p class="mt-1 leading-relaxed text-slate-600">
+        {{ who ?? '你' }}是<span class="font-semibold text-slate-900">{{ doc.investor_type }}</span>（{{ s.effective_risk.toFixed(1) }} 分），
+        能接受每年大約 <span class="font-semibold text-slate-900">±{{ pct(doc.target_vol) }}</span> 的起伏。
+        機器人在這個範圍內，挑出長期預期報酬最高的組合：
       </p>
 
       <!-- stacked bar -->
@@ -100,27 +101,33 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
 
       <div class="mt-5 grid gap-3 sm:grid-cols-3">
         <div class="rounded-lg bg-slate-50 p-4">
-          <p class="text-xs text-slate-500">預期年報酬</p>
+          <p class="text-xs text-slate-500">預期每年報酬</p>
           <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">{{ pct(doc.current.exp_return) }}</p>
         </div>
         <div class="rounded-lg bg-slate-50 p-4">
-          <p class="text-xs text-slate-500">預期年波動</p>
-          <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">{{ pct(doc.current.exp_vol) }}</p>
+          <p class="text-xs text-slate-500">每年起伏大約</p>
+          <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">±{{ pct(doc.current.exp_vol) }}</p>
         </div>
         <div class="rounded-lg bg-slate-50 p-4">
-          <p class="text-xs text-slate-500">大約每 3 年有 2 年落在</p>
+          <p class="text-xs text-slate-500">3 年裡大概有 2 年落在</p>
           <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">
             {{ pct(doc.current.range_2_in_3[0]) }} ～ {{ pct(doc.current.range_2_in_3[1]) }}
           </p>
         </div>
       </div>
       <p v-if="doc.current.at_min_variance" class="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-        可接受的波動（{{ pct(doc.target_vol) }}）比這 7 檔資產最低能做到的 {{ pct(doc.current.exp_vol) }} 還低，
-        所以給的是風險最低的組合。這組資產裡沒有短天期公債或貨幣市場基金，波動無法再往下壓。
+        {{ who ?? '你' }}能接受的起伏（±{{ pct(doc.target_vol) }}）比這 7 檔資產最穩的組合（±{{ pct(doc.current.exp_vol) }}）還小，
+        所以給的已經是最穩的組合。要再更穩，需要加入短天期公債或貨幣市場基金。
       </p>
-      <p class="mt-3 text-xs leading-relaxed text-slate-400">
-        預期值為模型估計，不是保證；區間以常態分布近似。觀點來源：{{ doc.current.view_set }}。
-      </p>
+      <details class="mt-3 text-xs leading-relaxed text-slate-500">
+        <summary class="cursor-pointer text-slate-500 hover:text-slate-700">這個配置怎麼算出來的？</summary>
+        <p class="mt-2">
+          用 {{ index.as_of }} 的收盤資料，以 Black–Litterman 模型（市場均衡報酬＋{{ doc.current.view_set }} 的長期預測）估計各資產的報酬，
+          再在可接受的波動（σ* = {{ pct(doc.target_vol) }}）以內選出預期報酬最高的組合，只做多、不加槓桿。
+          分數 {{ s.effective_risk.toFixed(1) }} 四捨五入為 {{ score }} 分，使用預先算好的第 {{ score }} 號組合。
+          預期值是模型估計，不是保證；「3 年有 2 年」以常態分布近似。
+        </p>
+      </details>
 
       <RebalancePanel :index="index" :doc="doc" :s="s" :owner="owner" />
       <BacktestPanel :index="index" :doc="doc" :owner="owner" />
