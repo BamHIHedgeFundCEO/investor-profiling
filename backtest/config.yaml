@@ -19,7 +19,7 @@ data:
   risk_free_ticker: "^IRX"          # 13-week T-bill; cash earns this, Sharpe subtracts it
 
 backtest:
-  initial_capital: 1000000          # USD
+  initial_capital: 100000           # USD (same amount as the website's examples)
   first_signal: "2020-12-31"        # needs >= min_history_days of returns before it
   end: "2026-09-30"
   rebalance: quarterly              # signal on the last trading day of Mar/Jun/Sep/Dec
