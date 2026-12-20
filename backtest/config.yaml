@@ -11,6 +11,7 @@ asset_info:                         # shown on the website
   IEF: {name: "美國中期公債", role: "降低波動的穩定器"}
   GLD: {name: "黃金", role: "與股票相關性低的分散工具"}
   XLE: {name: "美國能源股", role: "對抗通膨與能源循環"}
+  CASH: {name: "現金（美國國庫券）", role: "幾乎不波動，賺短期利率"}
 
 data:
   download_start: "2019-04-01"
@@ -19,7 +20,7 @@ data:
   risk_free_ticker: "^IRX"          # 13-week T-bill; cash earns this, Sharpe subtracts it
 
 backtest:
-  initial_capital: 1000000          # USD
+  initial_capital: 100000           # USD (same amount as the website's examples)
   first_signal: "2020-12-31"        # needs >= min_history_days of returns before it
   end: "2026-09-30"
   rebalance: quarterly              # signal on the last trading day of Mar/Jun/Sep/Dec
@@ -36,6 +37,12 @@ model:
   delta: 2.5                        # risk aversion for reverse optimisation (A4)
   tau: 0.05                         # uncertainty of the prior (A4)
   max_weight: 1.0                   # per-asset cap; 1.0 = no cap (A3)
+  # Cash as an 8th holding: whatever the ETFs do not use stays in cash and earns the
+  # 13-week T-bill rate (^IRX, already in the snapshot). Expected EXCESS return 0,
+  # volatility 0, so below the tangency portfolio's vol the optimum lies on the
+  # capital market line. Without it, anyone asking for less risk than the 7-ETF
+  # minimum-variance portfolio (~6.5%) is pushed into ~88% IEF, which fell 15% in 2022.
+  allow_cash: true
   # Market weights for the BL prior: each ETF's share of the 7 ETFs' total AUM.
   # These are the A4 report's numbers, which used LATEST AUM -> mild look-ahead.
   # TODO: replace with AUM as of 2024-12-31 (or per rebalance date) if available.
@@ -77,6 +84,26 @@ investors:
 
 strategies: [bl, mvo]               # bl: BL posterior; mvo: historical mean (A3)
 
+# Fixed-weight comparisons, run through the same engine (quarterly + drift band,
+# whole shares, costs). QQQ stands for "stocks" and IEF for "bonds": both are in
+# the frozen snapshot, so the comparison needs no extra data.
 benchmarks:
   market: market_weights            # the BL prior's portfolio, rebalanced quarterly
+  "20/80": {QQQ: 0.20, IEF: 0.80}
+  "40/60": {QQQ: 0.40, IEF: 0.60}
   "60/40": {QQQ: 0.60, IEF: 0.40}
+  "80/20": {QQQ: 0.80, IEF: 0.20}
+  "100/0": {QQQ: 1.00}
+
+# What each investor type is compared with on the website: the plain two-fund
+# stock/bond mix that is the textbook answer for that type. The question the
+# comparison asks is "did the robo-advisor beat simply holding a stock ETF and a
+# bond ETF in the usual proportion for someone like you?" -- a single 60/40 for
+# everyone would compare a conservative investor with a portfolio far riskier
+# than anything they were offered.
+type_benchmark:
+  保守型: "20/80"
+  穩健保守型: "40/60"
+  穩健型: "60/40"
+  成長型: "80/20"
+  積極型: "100/0"

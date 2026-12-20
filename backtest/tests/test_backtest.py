@@ -84,10 +84,29 @@ def test_respects_target_vol_ex_ante(cfg, md):
     for inv in profile.from_config(cfg):
         for t in engine.signal_dates(md.adj_close.index, cfg)[::4]:
             est = engine.estimate(md.adj_close, t, cfg)
-            d = engine.decide("bl", inv, t, est, cfg)
-            mvp_vol = optimize.vol(optimize.min_variance(est.cov), est.cov)
-            assert d.exp_vol <= max(inv.target_vol, mvp_vol) + optimize.VOL_TOL
-            assert d.weights.min() >= 0 and d.weights.sum() == pytest.approx(1.0)
+            d = engine.decide("bl", inv, t, est, cfg, engine.rf_at(md, t, cfg))
+            # With cash available every target is reachable: no MVP fallback needed.
+            assert d.exp_vol <= inv.target_vol + optimize.VOL_TOL
+            assert d.weights.min() >= 0 and d.weights.sum() <= 1.0 + 1e-9
+            assert d.cash == pytest.approx(1.0 - d.weights.sum())
+
+
+def test_cash_only_when_it_is_needed(cfg, md):
+    """Cash is held only below the tangency portfolio's volatility, and it falls as the
+    accepted risk rises: the capital market line, not an arbitrary cash rule."""
+    t = pd.Timestamp("2026-09-30")
+    est, rf = engine.estimate(md.adj_close, t, cfg), engine.rf_at(md, t, cfg)
+    cash = []
+    for score in [0, 25, 50, 75, 100]:
+        inv = profile.Investor(f"s{score}", "", score, profile.target_vol(score),
+                               profile.investor_type(min(score, 100)))
+        cash.append(engine.decide("bl", inv, t, est, cfg, rf).cash)
+    assert cash == sorted(cash, reverse=True)
+    assert cash[0] > 0.2 and cash[-1] < 1e-6
+    off = copy.deepcopy(cfg)
+    off["model"]["allow_cash"] = False
+    inv = profile.Investor("s0", "", 0, profile.target_vol(0), profile.investor_type(0))
+    assert engine.decide("bl", inv, t, est, off, rf).cash == pytest.approx(0.0, abs=1e-9)
 
 
 def test_buy_and_hold_reconciles_with_total_return(cfg, md):

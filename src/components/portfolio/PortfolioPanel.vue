@@ -6,9 +6,10 @@ import type { ScoringLayer } from '../../lib/scoring/types';
 import type { RoboIndex, ScoreDoc } from '../../lib/robo/types';
 import { loadIndex, loadScore } from '../../lib/robo/load';
 import { productScore } from '../../lib/robo/rebalance';
-import { pct, usd, TICKER_COLORS } from '../../lib/robo/format';
+import { pct, usd, TICKER_COLORS, CASH } from '../../lib/robo/format';
 import RebalancePanel from './RebalancePanel.vue';
 import BacktestPanel from './BacktestPanel.vue';
+import PortfolioFit from './PortfolioFit.vue';
 
 const props = defineProps<{ s: ScoringLayer; who?: string }>();
 
@@ -37,7 +38,8 @@ const rows = computed(() => {
     .sort((a, b) => b.weight - a.weight);
 });
 const held = computed(() => rows.value.filter((r) => r.weight >= 0.005));
-const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
+const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005 && r.ticker !== CASH));
+const cashW = computed(() => doc.value?.current.weights[CASH] ?? 0);
 </script>
 
 <template>
@@ -49,9 +51,8 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
     <p v-else-if="!doc || !index" class="mt-3 text-sm text-slate-500">載入中…</p>
 
     <template v-else>
-      <p class="mt-1 text-sm leading-relaxed text-slate-500">
-        風險分數 {{ s.effective_risk.toFixed(1) }} 分，對應以 {{ score }} 分預先計算的組合（{{ doc.investor_type }}）。
-        依 {{ index.as_of }} 收盤資料，以 Black–Litterman 模型估計報酬，在可承受的波動以內選出預期報酬最高的配置。
+      <p class="mt-1 leading-relaxed text-slate-600">
+        {{ who ?? '你' }}是<span class="font-semibold text-slate-900">{{ doc.investor_type }}</span>（{{ s.effective_risk.toFixed(1) }} 分），能接受每年大約 <span class="font-semibold text-slate-900">±{{ pct(doc.target_vol) }}</span> 的起伏。機器人在這個範圍內，挑出長期預期報酬最高的組合：
       </p>
 
       <!-- stacked bar -->
@@ -86,7 +87,7 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
             <td class="py-2">
               <span class="mr-2 inline-block size-2.5 rounded-full" :style="{ background: TICKER_COLORS[r.ticker] }" />
               <span class="font-medium text-slate-800">{{ r.name }}</span>
-              <span class="ml-1 text-xs text-slate-400">{{ r.ticker }}</span>
+              <span v-if="r.ticker !== CASH" class="ml-1 text-xs text-slate-400">{{ r.ticker }}</span>
             </td>
             <td class="py-2 text-slate-500">{{ r.role }}</td>
             <td class="py-2 text-right tabular-nums">{{ pct(r.weight) }}</td>
@@ -94,34 +95,41 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
           </tr>
         </tbody>
       </table>
+      <p v-if="cashW >= 0.005" class="mt-3 rounded-lg bg-stone-50 px-4 py-3 text-sm leading-relaxed text-stone-700">
+        為什麼有 {{ pct(cashW, 0) }} 放現金？{{ who ?? '你' }}能接受的起伏只有 ±{{ pct(doc.target_vol) }}。與其換成一個比較保守、但報酬也低很多的 ETF 組合，不如保留機器人認為「每單位風險報酬最好」的那一組 ETF，只是少放一點，其餘放在美國短期國庫券（目前年利率約 {{ pct(index.frontier.rf) }}，幾乎不會波動）。就像怕咖啡太濃，不是換一包比較差的豆子，而是用最好的豆子、多加點水。
+      </p>
       <p v-if="dropped.length" class="mt-2 text-xs text-slate-500">
         未納入（低於 0.5%）：{{ dropped.map((r) => `${r.name} ${r.ticker}`).join('、') }}。同樣的風險下，其他資產在模型估計中提供較好的報酬或分散效果。
       </p>
 
       <div class="mt-5 grid gap-3 sm:grid-cols-3">
         <div class="rounded-lg bg-slate-50 p-4">
-          <p class="text-xs text-slate-500">預期年報酬</p>
+          <p class="text-xs text-slate-500">預期每年報酬</p>
           <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">{{ pct(doc.current.exp_return) }}</p>
         </div>
         <div class="rounded-lg bg-slate-50 p-4">
-          <p class="text-xs text-slate-500">預期年波動</p>
-          <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">{{ pct(doc.current.exp_vol) }}</p>
+          <p class="text-xs text-slate-500">每年起伏大約</p>
+          <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">±{{ pct(doc.current.exp_vol) }}</p>
         </div>
         <div class="rounded-lg bg-slate-50 p-4">
-          <p class="text-xs text-slate-500">大約每 3 年有 2 年落在</p>
+          <p class="text-xs text-slate-500">3 年裡大概有 2 年落在</p>
           <p class="mt-1 text-xl font-semibold text-slate-900 tabular-nums">
             {{ pct(doc.current.range_2_in_3[0]) }} ～ {{ pct(doc.current.range_2_in_3[1]) }}
           </p>
         </div>
       </div>
       <p v-if="doc.current.at_min_variance" class="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-        可接受的波動（{{ pct(doc.target_vol) }}）比這 7 檔資產最低能做到的 {{ pct(doc.current.exp_vol) }} 還低，
-        所以給的是風險最低的組合。這組資產裡沒有短天期公債或貨幣市場基金，波動無法再往下壓。
+        {{ who ?? '你' }}能接受的起伏（±{{ pct(doc.target_vol) }}）比這些資產最穩的組合（±{{ pct(doc.current.exp_vol) }}）還小，所以給的已經是最穩的組合。
       </p>
-      <p class="mt-3 text-xs leading-relaxed text-slate-400">
-        預期值為模型估計，不是保證；區間以常態分布近似。觀點來源：{{ doc.current.view_set }}。
-      </p>
+      <details class="mt-3 text-xs leading-relaxed text-slate-500">
+        <summary class="cursor-pointer text-slate-500 hover:text-slate-700">這個配置怎麼算出來的？</summary>
+        <p class="mt-2">
+          用 {{ index.as_of }} 的收盤資料，以 Black–Litterman 模型（市場均衡報酬＋{{ doc.current.view_set }} 的長期預測）估計各資產的報酬，再在可接受的波動（σ* = {{ pct(doc.target_vol) }}）以內選出預期報酬最高的組合，只做多、不加槓桿。可以持有現金（賺 13 週美國國庫券利率），所以比例加總可以小於 100%，剩下的就是現金；風險低於「最佳風險組合」的人，ETF 部分都是同一組比例，只是放多放少不同（資本市場線、Tobin 分離定理）。分數 {{ s.effective_risk.toFixed(1) }} 四捨五入為 {{ score }} 分，使用預先算好的第 {{ score }} 號組合。預期值是模型估計，不是保證；「3 年有 2 年」以常態分布近似。
+        </p>
+      </details>
 
+
+      <PortfolioFit :doc="doc" :s="s" :who="who ?? '你'" :owner="owner" />
       <RebalancePanel :index="index" :doc="doc" :s="s" :owner="owner" />
       <BacktestPanel :index="index" :doc="doc" :owner="owner" />
     </template>

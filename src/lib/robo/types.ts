@@ -60,7 +60,19 @@ export interface RoboIndex {
   };
   backtest: { first_signal: string; end: string; initial_capital: number };
   benchmarks: Record<string, { weights: Weights; metrics: BacktestMetrics; equity: Point[] }>;
+  /** investor type (zh) -> key in benchmarks: the stock/bond mix that type is compared with */
+  type_benchmark: Record<string, string>;
   views: { name: string; available_from: string }[];
+  /** Risk/return picture at as_of from the same BL estimate (total returns). */
+  frontier: {
+    as_of: string;
+    rf: number;
+    assets: { ticker: Ticker; vol: number; ret: number }[];
+    risky: [vol: number, ret: number][];
+    efficient: [vol: number, ret: number][];
+    tangency: { vol: number; ret: number; weights: Weights };
+  };
+  provenance: { config_sha256: string; data_sha256: Record<string, string> };
 }
 
 export interface ScoreDoc {

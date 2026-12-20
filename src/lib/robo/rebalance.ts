@@ -6,6 +6,7 @@
 //                trade back to the current target.
 // Trades smaller than min_trade_weight are skipped, and only whole shares are traded.
 import type { Asset, Ticker, Weights } from './types';
+import { CASH } from './format';
 
 /** Portfolios exist for the integer scores 0–100; same half-up rule as the Python side. */
 export function productScore(effectiveRisk: number): number {
@@ -35,7 +36,8 @@ export function driftReport(values: Record<Ticker, number>, target: Weights, ban
     const weight = total > 0 ? value / total : 0;
     return { ticker: t, value, weight, target: target[t] ?? 0, drift: weight - (target[t] ?? 0) };
   });
-  const maxDrift = rows.reduce((m, r) => Math.max(m, Math.abs(r.drift)), 0);
+  // Like the engine: the band is checked on the ETFs; cash is whatever they leave.
+  const maxDrift = rows.filter((r) => r.ticker !== CASH).reduce((m, r) => Math.max(m, Math.abs(r.drift)), 0);
   // Tolerance so that a drift of exactly the band (in float) still triggers.
   return { total, rows, maxDrift, triggered: total > 0 && maxDrift >= band - 1e-12 };
 }
@@ -70,10 +72,12 @@ export function planRebalance(
 ): Plan {
   const rate = opts.costBps / 1e4;
   const price = Object.fromEntries(assets.map((a) => [a.ticker, a.price]));
-  const tickers = Object.keys(target);
+  // Cash is not traded in shares: it is the balance the ETF trades leave behind.
+  const hasCash = CASH in target;
+  const tickers = Object.keys(target).filter((t) => t !== CASH);
   // Fractional shares are fine for valuing what someone already holds.
   const held = Object.fromEntries(tickers.map((t) => [t, Math.max(values[t] ?? 0, 0) / price[t]!]));
-  let cash = Math.max(newCash, 0);
+  let cash = Math.max(newCash, 0) + Math.max(values[CASH] ?? 0, 0);
   const nav = cash + tickers.reduce((s, t) => s + held[t]! * price[t]!, 0);
   if (nav <= 0) return { trades: [], cashLeft: 0, totalCost: 0, after: [] };
 
@@ -130,11 +134,14 @@ export function planRebalance(
     trades: trades.sort((a, b) => (a.side === b.side ? b.amount - a.amount : a.side === 'SELL' ? -1 : 1)),
     cashLeft: cash,
     totalCost: cost,
-    after: tickers.map((t) => ({
-      ticker: t,
-      value: next[t]! * price[t]!,
-      weight: (next[t]! * price[t]!) / navAfter,
-      target: target[t] ?? 0,
-    })),
+    after: [
+      ...tickers.map((t) => ({
+        ticker: t,
+        value: next[t]! * price[t]!,
+        weight: (next[t]! * price[t]!) / navAfter,
+        target: target[t] ?? 0,
+      })),
+      ...(hasCash ? [{ ticker: CASH, value: cash, weight: cash / navAfter, target: target[CASH] ?? 0 }] : []),
+    ],
   };
 }
