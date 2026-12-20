@@ -9,7 +9,6 @@ import { productScore } from '../../lib/robo/rebalance';
 import { pct, usd, TICKER_COLORS, CASH } from '../../lib/robo/format';
 import RebalancePanel from './RebalancePanel.vue';
 import BacktestPanel from './BacktestPanel.vue';
-import FrontierChart from './FrontierChart.vue';
 import PortfolioFit from './PortfolioFit.vue';
 
 const props = defineProps<{ s: ScoringLayer; who?: string }>();
@@ -97,7 +96,7 @@ const cashW = computed(() => doc.value?.current.weights[CASH] ?? 0);
         </tbody>
       </table>
       <p v-if="cashW >= 0.005" class="mt-3 rounded-lg bg-stone-50 px-4 py-3 text-sm leading-relaxed text-stone-700">
-        為什麼有 {{ pct(cashW, 0) }} 放現金？{{ who ?? '你' }}能接受的起伏只有 ±{{ pct(doc.target_vol) }}。與其換成一個比較保守、但報酬也低很多的 ETF 組合，不如保留機器人認為「每單位風險報酬最好」的那一組 ETF，只是少放一點，其餘放在美國短期國庫券（目前年利率約 {{ pct(index.frontier.rf) }}，幾乎不會波動）。下面的圖會說明為什麼這樣比較好。
+        為什麼有 {{ pct(cashW, 0) }} 放現金？{{ who ?? '你' }}能接受的起伏只有 ±{{ pct(doc.target_vol) }}。與其換成一個比較保守、但報酬也低很多的 ETF 組合，不如保留機器人認為「每單位風險報酬最好」的那一組 ETF，只是少放一點，其餘放在美國短期國庫券（目前年利率約 {{ pct(index.frontier.rf) }}，幾乎不會波動）。就像怕咖啡太濃，不是換一包比較差的豆子，而是用最好的豆子、多加點水。
       </p>
       <p v-if="dropped.length" class="mt-2 text-xs text-slate-500">
         未納入（低於 0.5%）：{{ dropped.map((r) => `${r.name} ${r.ticker}`).join('、') }}。同樣的風險下，其他資產在模型估計中提供較好的報酬或分散效果。
@@ -129,16 +128,6 @@ const cashW = computed(() => doc.value?.current.weights[CASH] ?? 0);
         </p>
       </details>
 
-      <div class="mt-8 border-t border-slate-200 pt-6">
-        <h3 class="text-lg font-semibold text-slate-900">{{ who ?? '你' }}在所有可能的組合裡站在哪？</h3>
-        <p class="mt-1 leading-relaxed text-slate-600">
-          往右代表起伏越大、往上代表預期報酬越高。每一個點都是一種配置方式，越往左上越划算。
-        </p>
-        <FrontierChart class="mt-3" :index="index" :doc="doc" :who="who ?? '你'" />
-        <p class="mt-2 text-sm leading-relaxed text-slate-600">
-          <span class="font-medium text-amber-600">★</span> 是{{ who ?? '你' }}的位置：<template v-if="doc.current.exp_vol < index.frontier.tangency.vol - 1e-4">◇ 最佳風險組合放 {{ pct(1 - cashW, 0) }}、現金放 {{ pct(cashW, 0) }}。</template><template v-else>能接受的起伏比 ◇ 最佳風險組合大，所以不放現金。</template>
-        </p>
-      </div>
 
       <PortfolioFit :doc="doc" :s="s" :who="who ?? '你'" :owner="owner" />
       <RebalancePanel :index="index" :doc="doc" :s="s" :owner="owner" />
