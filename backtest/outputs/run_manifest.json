@@ -1,5 +1,5 @@
 {
-  "config_sha256": "0e1023e197c14707053c7597db176233681394457c7d17cf54b10f8114cfc491",
+  "config_sha256": "c2d1d82ebede896110c5950c39da3abb2d58d3307cc42a1a7a8cffddad112940",
   "data_sha256": {
     "adj_close.csv": "6491dde40ad4f749b0b2cbf22da2f9dfa3d6a6121cc50aeb1b849ac430ee6c8f",
     "close.csv": "6e685b64d9d9815534a9b3597c383b4e38634d417ace91dd2c2a926e8e0674c5",
@@ -12,10 +12,10 @@
   "pandas": "3.1.2",
   "scipy": "1.18.1",
   "outputs_sha256": {
-    "metrics.csv": "e77ae73e9e54cf350c8ef548c2e6c32f6311b2d1fe23a3ec54cb3d60a5a3c09e",
-    "equity.csv": "3960b02defe7e0d256be8c8ca683d9483a80370b49c39dd656d2c3f0987bdb29",
-    "trades.csv": "cea6004d792cbd53e58277d5bb03ae1dd94743d3c5dfc4b6a2fe2a3d7e20bd4d",
-    "weights.csv": "083c3df7df35518c16427c416e5e69cec427bd4687934b2c82f3ca049e58b9fa",
-    "yearly.csv": "0bb6fed7970c078ae5cc809413d79e7c077d2abba46093984e95a352c48e672b"
+    "metrics.csv": "f777e9057043b3228e31abdf3bfc254e3d6e580df79dbf9934f8727d12e202c3",
+    "equity.csv": "96d3493dc9218c281df453f00cf244d26ac1ac9863b5ace1efed83a3ce98e1a3",
+    "trades.csv": "23206923e90fbfc2150bc632f1ce70c35812614e9537b0e4e0640cf3aee986e2",
+    "weights.csv": "ca16999034cdcf94f643de03755c964473feb3cccaf0570764f03e87b1608230",
+    "yearly.csv": "71d93a50c2d4316fdf43d1d413a422ffdc74409e12a742f683fbc68b601c05c1"
   }
 }

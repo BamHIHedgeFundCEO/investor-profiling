@@ -7,7 +7,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 import VChart from 'vue-echarts';
 import 'vue-echarts/style.css';
 import type { RoboIndex, ScoreDoc, TradeReason } from '../../lib/robo/types';
-import { pct, signedPct, usd, REASON_LABELS } from '../../lib/robo/format';
+import { pct, signedPct, usd, REASON_LABELS, CASH } from '../../lib/robo/format';
 import { download } from '../../lib/presentation/export';
 
 use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
@@ -15,6 +15,11 @@ use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer
 const props = defineProps<{ index: RoboIndex; doc: ScoreDoc; owner: string }>();
 
 const m = computed(() => props.doc.backtest.metrics);
+// Average cash share over the quarterly targets: whether the 2022 caveat applies at all.
+const avgCash = computed(() => {
+  const h = props.doc.history;
+  return h.length ? h.reduce((s, x) => s + (x.weights[CASH] ?? 0), 0) / h.length : 0;
+});
 const capital = computed(() => props.index.backtest.initial_capital);
 
 // Compared with the plain stock/bond mix that is the usual answer for this investor
@@ -137,8 +142,7 @@ function downloadCsv() {
     <div class="mt-4 rounded-lg bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
       <p class="font-medium text-slate-800">為什麼跟「{{ benchLabel }}」比？</p>
       <p class="mt-1">
-        對{{ doc.investor_type }}的人，最簡單、最常見的做法就是買一檔股票 ETF 加一檔公債 ETF，比例固定在 {{ benchLabel }}。
-        機器人要比這個簡單做法更好，才有用它的理由。這裡用 QQQ 代表股票、IEF 代表公債，同樣每季調回比例、同樣扣手續費。
+        對{{ doc.investor_type }}的人，最簡單、最常見的做法就是買一檔股票 ETF 加一檔公債 ETF，比例固定在 {{ benchLabel }}。機器人要比這個簡單做法更好，才有用它的理由。這裡用 QQQ 代表股票、IEF 代表公債，同樣每季調回比例、同樣扣手續費。
       </p>
     </div>
 
@@ -148,10 +152,29 @@ function downloadCsv() {
         <li>· <span class="font-medium text-slate-800">不偷看未來</span>：每一季只用當時已經知道的價格和預測做決定，隔天才下單。</li>
         <li>· <span class="font-medium text-slate-800">算進真實成本</span>：每筆交易扣 {{ pct(index.policy.cost_bps / 1e4, 2) }}，只買整股，配息入帳、現金照國庫券利率計息。</li>
         <li>· <span class="font-medium text-slate-800">包含壞年份</span>：2022 年股票和公債同時大跌也在期間內。</li>
-        <li>· <span class="font-medium text-slate-800">可以重現</span>：同樣的資料和設定，每次跑出完全一樣的數字。</li>
+        <li v-if="avgCash >= 0.05">
+          · <span class="font-medium text-amber-800">要打折的地方</span>：{{ owner }}組合平均有 {{ pct(avgCash, 0) }} 放現金。2022 年快速升息，公債大跌、現金反而賺利息，這是贏過對照組的主要原因之一；在降息、公債上漲的時期，同樣的配置可能會輸。
+        </li>
+        <li>
+          · <span class="font-medium text-slate-800">可以重現</span>：同樣的資料和設定，每次跑出完全一樣的數字。用的資料和設定都有「指紋」（SHA-256），任何人重跑時可以先核對是不是同一份：
+          <div class="mt-2 overflow-x-auto rounded-md bg-slate-900 px-3 py-2.5 font-mono text-[11px] leading-relaxed whitespace-nowrap text-slate-200">
+            <div class="text-slate-400"># 資料與設定的 SHA-256（前 12 碼）</div>
+            <div class="grid w-max grid-cols-[auto_auto] gap-x-6">
+              <span>config.yaml</span><span>{{ index.provenance.config_sha256.slice(0, 12) }}</span>
+              <template v-for="(h, f) in index.provenance.data_sha256" :key="f"><span>data/{{ f }}</span><span>{{ h.slice(0, 12) }}</span></template>
+            </div>
+            <div class="mt-2 text-slate-400"># 重跑（約 2 分鐘）</div>
+            <div>cd backtest &amp;&amp; pip install -r requirements.txt</div>
+            <div>python run_backtest.py&nbsp;&nbsp;# 回測 → outputs/</div>
+            <div>python export_web.py&nbsp;&nbsp;&nbsp;# 這個網站用的 101 組配置</div>
+            <div>python -m pytest -q&nbsp;&nbsp;&nbsp;&nbsp;# 含「重跑結果與 outputs/ 逐位元相同」</div>
+          </div>
+          <span class="mt-1 block text-xs text-slate-500">
+            程式與資料：<a class="text-teal-700 underline" href="https://github.com/BamHIHedgeFundCEO/investor-profiling/tree/main/backtest" target="_blank" rel="noopener">GitHub · backtest/</a>
+          </span>
+        </li>
         <li class="pt-1 text-xs text-slate-500">
-          逐年報酬：
-          <span v-for="(v, y) in doc.backtest.yearly" :key="y" class="mr-2.5 tabular-nums" :class="v < 0 ? 'text-rose-700' : ''">{{ y }} {{ pct(v) }}</span>
+          逐年報酬：<span v-for="(v, y) in doc.backtest.yearly" :key="y" class="mr-2.5 tabular-nums" :class="v < 0 ? 'text-rose-700' : ''">{{ y }} {{ pct(v) }}</span>
           （{{ m.end.slice(0, 4) }} 只算到 {{ m.end.slice(5) }}）。過去績效不代表未來。
         </li>
       </ul>

@@ -16,6 +16,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -49,6 +50,40 @@ def next_quarter_end(d: pd.Timestamp) -> str:
     return (d + pd.offsets.QuarterEnd(1)).date().isoformat()
 
 
+def frontier(md, cfg: dict, as_of: pd.Timestamp, est, rf: float) -> dict:
+    """The picture behind every portfolio on the site, at as_of, from the same BL
+    estimate the portfolios use. Returns are total (excess + rf) for display.
+
+    risky:     the long-only frontier of the 7 ETFs alone (fully invested)
+    efficient: what is reachable once cash is allowed: the capital market line from
+               cash to the tangency portfolio, then the risky frontier beyond it
+    """
+    from robo import bl, optimize
+    m = cfg["model"]
+    pi = bl.implied_returns(est.cov, engine.market_weights(cfg), m["delta"])
+    mu = bl.posterior(pi, est.cov, bl.views_at(cfg.get("views", []), as_of, cfg["universe"]), m["tau"])
+    sd = pd.Series(np.sqrt(np.diag(est.cov.values)), index=est.cov.index)
+    mvp = optimize.min_variance(est.cov)
+    v_lo, v_hi = optimize.vol(mvp, est.cov), float(sd[mu.idxmax()])
+    pt = lambda w: [round(optimize.vol(w, est.cov), 4), round(float(w @ mu) + rf, 4)]
+    risky = [pt(optimize.max_return_at_vol(mu, est.cov, v)) for v in np.linspace(v_lo, v_hi, 36)]
+    eff = [pt(optimize.max_return_at_vol(mu, est.cov, v, allow_cash=True))
+           for v in np.linspace(0.0, v_hi, 46)[1:]]
+    eff = [[0.0, round(rf, 4)], *eff]
+    # Tangency: the fully-invested portfolio with the highest Sharpe on the frontier.
+    cands = [optimize.max_return_at_vol(mu, est.cov, v) for v in np.linspace(v_lo, v_hi, 200)]
+    tan = max(cands, key=lambda w: float(w @ mu) / optimize.vol(w, est.cov))
+    return {
+        "as_of": as_of.date().isoformat(),
+        "rf": round(rf, 4),
+        "assets": [{"ticker": tk, "vol": round(float(sd[tk]), 4), "ret": round(float(mu[tk]) + rf, 4)}
+                   for tk in cfg["universe"]],
+        "risky": risky,
+        "efficient": eff,
+        "tangency": {"vol": pt(tan)[0], "ret": pt(tan)[1], "weights": pct(tan)},
+    }
+
+
 def main() -> None:
     cfg_text = (HERE / "config.yaml").read_text(encoding="utf-8")
     cfg = yaml.safe_load(cfg_text)
@@ -57,8 +92,10 @@ def main() -> None:
     as_of = md.close.index[-1]
     rf_now = float(md.rf_daily.iloc[-1]) * ann
     est_now = engine.estimate(md.adj_close, as_of, cfg)
+    rf_sig = engine.rf_at(md, as_of, cfg)
 
     (OUT / "score").mkdir(parents=True, exist_ok=True)
+    cash_on = bool(cfg["model"].get("allow_cash"))
 
     # ── benchmarks ──
     benches = {}
@@ -82,7 +119,8 @@ def main() -> None:
             {"ticker": tk, **cfg["asset_info"][tk],
              "price": round(float(md.close.loc[as_of, tk]), 2)}
             for tk in cfg["universe"]
-        ],
+        ] + ([{"ticker": "CASH", **cfg["asset_info"]["CASH"], "price": 1.0}]
+             if cfg["model"].get("allow_cash") else []),
         "policy": {
             "calendar": "quarterly",
             "drift_band": bt["drift_band"],
@@ -94,6 +132,7 @@ def main() -> None:
                      "initial_capital": bt["initial_capital"]},
         "benchmarks": benches,
         "type_benchmark": cfg["type_benchmark"],
+        "frontier": frontier(md, cfg, as_of, est_now, rf_sig),
         "views": [{"name": v["name"], "available_from": v["available_from"]}
                   for v in cfg.get("views", [])],
         "provenance": {
@@ -105,7 +144,7 @@ def main() -> None:
     for score in range(101):
         inv = profile.Investor(f"score_{score:02d}", f"{score} 分", float(score),
                                profile.target_vol(score), profile.investor_type(min(score, 100)))
-        now = engine.decide("bl", inv, as_of, est_now, cfg)
+        now = engine.decide("bl", inv, as_of, est_now, cfg, rf_sig)
         exp_total = now.exp_return + rf_now
         r = engine.run_one(md, cfg, inv, "bl")
         m = metrics.summarize(r.equity, md.rf_daily, ann, r.costs, r.traded_notional,
@@ -116,7 +155,7 @@ def main() -> None:
             "target_vol": round(inv.target_vol, 4),
             "current": {
                 "as_of": as_of.date().isoformat(),
-                "weights": pct(now.weights),
+                "weights": {**pct(now.weights), **({"CASH": round(now.cash, 4)} if cash_on else {})},
                 "exp_return": round(exp_total, 4),
                 "exp_vol": round(now.exp_vol, 4),
                 # ~2 years in 3 land inside mean +/- 1 sd (normal approximation)
@@ -126,7 +165,7 @@ def main() -> None:
             },
             "history": [
                 {"signal_date": d["signal_date"], "view_set": d["view_set"],
-                 "weights": {tk: d[tk] for tk in cfg["universe"]}}
+                 "weights": {tk: d[tk] for tk in cfg["universe"] + (["CASH"] if cash_on else [])}}
                 for d in r.decisions
             ],
             "backtest": {

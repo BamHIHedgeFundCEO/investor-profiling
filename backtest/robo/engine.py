@@ -70,17 +70,24 @@ def market_weights(cfg: dict) -> pd.Series:
 
 @dataclass(frozen=True)
 class Decision:
-    weights: pd.Series
-    exp_return: float     # ex-ante, annual, excess for BL / total for MVO
+    weights: pd.Series    # ETFs only; 1 - sum(weights) is held as cash (T-bills)
+    exp_return: float     # ex-ante, annual, in excess of the T-bill rate
     exp_vol: float
     view_set: str
 
+    @property
+    def cash(self) -> float:
+        return max(0.0, 1.0 - float(self.weights.sum()))
+
 
 def decide(strategy: str, investor: Investor | None, t: pd.Timestamp, est: Estimate,
-           cfg: dict) -> Decision:
+           cfg: dict, rf: float = 0.0) -> Decision:
+    """rf: annualised T-bill rate known at t. BL returns are already excess returns;
+    the historical means are turned into excess returns by subtracting rf, so cash
+    (0 excess, 0 vol) competes with the ETFs on the same footing."""
     m, tickers = cfg["model"], cfg["universe"]
     if strategy == "mvo":
-        mu, views_name = est.mu_hist, "-"
+        mu, views_name = est.mu_hist - rf, "-"
     elif strategy == "bl":
         pi = bl.implied_returns(est.cov, market_weights(cfg), m["delta"])
         views = bl.views_at(cfg.get("views", []), t, tickers)
@@ -88,14 +95,21 @@ def decide(strategy: str, investor: Investor | None, t: pd.Timestamp, est: Estim
         views_name = views.name if views else "prior only"
     else:
         raise ValueError(f"unknown strategy {strategy}")
-    w = optimize.max_return_at_vol(mu, est.cov, investor.target_vol, m["max_weight"])
+    w = optimize.max_return_at_vol(mu, est.cov, investor.target_vol, m["max_weight"],
+                                   allow_cash=m.get("allow_cash", False))
     return Decision(w, float(w @ mu), optimize.vol(w, est.cov), views_name)
 
 
-def fixed_decision(weights: dict | pd.Series, est: Estimate, cfg: dict) -> Decision:
+def fixed_decision(weights: dict | pd.Series, est: Estimate, cfg: dict,
+                   rf: float = 0.0) -> Decision:
     w = pd.Series(weights, dtype=float).reindex(cfg["universe"]).fillna(0.0)
     w = w / w.sum()
-    return Decision(w, float(w @ est.mu_hist), optimize.vol(w, est.cov), "fixed")
+    return Decision(w, float(w @ (est.mu_hist - rf)), optimize.vol(w, est.cov), "fixed")
+
+
+def rf_at(md: MarketData, t: pd.Timestamp, cfg: dict) -> float:
+    """Annualised T-bill rate on the signal date (known at the close of t)."""
+    return float(md.rf_daily.loc[:t].iloc[-1]) * cfg["model"]["annualization"]
 
 
 # ── simulation ───────────────────────────────────────────────────────────────
@@ -219,6 +233,7 @@ def simulate(decisions: dict[pd.Timestamp, Decision], md: MarketData, cfg: dict,
             "exp_return": round(dec.exp_return, 6), "exp_vol": round(dec.exp_vol, 6),
             "view_set": dec.view_set,
             **{tk: round(float(w), 6) for tk, w in dec.weights.items()},
+            "CASH": round(dec.cash, 6),
         })
     return res
 
@@ -228,7 +243,8 @@ def run_one(md: MarketData, cfg: dict, investor: Investor | None, strategy: str,
     decisions = {}
     for t in signal_dates(md.adj_close.index, cfg):
         est = estimate(md.adj_close, t, cfg)
-        decisions[t] = (fixed_decision(fixed, est, cfg) if fixed is not None
-                        else decide(strategy, investor, t, est, cfg))
+        rf = rf_at(md, t, cfg)
+        decisions[t] = (fixed_decision(fixed, est, cfg, rf) if fixed is not None
+                        else decide(strategy, investor, t, est, cfg, rf))
     inv_id = investor.id if investor else "benchmark"
     return simulate(decisions, md, cfg, inv_id, strategy)

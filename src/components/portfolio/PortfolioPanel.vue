@@ -6,9 +6,11 @@ import type { ScoringLayer } from '../../lib/scoring/types';
 import type { RoboIndex, ScoreDoc } from '../../lib/robo/types';
 import { loadIndex, loadScore } from '../../lib/robo/load';
 import { productScore } from '../../lib/robo/rebalance';
-import { pct, usd, TICKER_COLORS } from '../../lib/robo/format';
+import { pct, usd, TICKER_COLORS, CASH } from '../../lib/robo/format';
 import RebalancePanel from './RebalancePanel.vue';
 import BacktestPanel from './BacktestPanel.vue';
+import FrontierChart from './FrontierChart.vue';
+import PortfolioFit from './PortfolioFit.vue';
 
 const props = defineProps<{ s: ScoringLayer; who?: string }>();
 
@@ -37,7 +39,8 @@ const rows = computed(() => {
     .sort((a, b) => b.weight - a.weight);
 });
 const held = computed(() => rows.value.filter((r) => r.weight >= 0.005));
-const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
+const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005 && r.ticker !== CASH));
+const cashW = computed(() => doc.value?.current.weights[CASH] ?? 0);
 </script>
 
 <template>
@@ -50,9 +53,7 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
 
     <template v-else>
       <p class="mt-1 leading-relaxed text-slate-600">
-        {{ who ?? '你' }}是<span class="font-semibold text-slate-900">{{ doc.investor_type }}</span>（{{ s.effective_risk.toFixed(1) }} 分），
-        能接受每年大約 <span class="font-semibold text-slate-900">±{{ pct(doc.target_vol) }}</span> 的起伏。
-        機器人在這個範圍內，挑出長期預期報酬最高的組合：
+        {{ who ?? '你' }}是<span class="font-semibold text-slate-900">{{ doc.investor_type }}</span>（{{ s.effective_risk.toFixed(1) }} 分），能接受每年大約 <span class="font-semibold text-slate-900">±{{ pct(doc.target_vol) }}</span> 的起伏。機器人在這個範圍內，挑出長期預期報酬最高的組合：
       </p>
 
       <!-- stacked bar -->
@@ -87,7 +88,7 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
             <td class="py-2">
               <span class="mr-2 inline-block size-2.5 rounded-full" :style="{ background: TICKER_COLORS[r.ticker] }" />
               <span class="font-medium text-slate-800">{{ r.name }}</span>
-              <span class="ml-1 text-xs text-slate-400">{{ r.ticker }}</span>
+              <span v-if="r.ticker !== CASH" class="ml-1 text-xs text-slate-400">{{ r.ticker }}</span>
             </td>
             <td class="py-2 text-slate-500">{{ r.role }}</td>
             <td class="py-2 text-right tabular-nums">{{ pct(r.weight) }}</td>
@@ -95,6 +96,9 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
           </tr>
         </tbody>
       </table>
+      <p v-if="cashW >= 0.005" class="mt-3 rounded-lg bg-stone-50 px-4 py-3 text-sm leading-relaxed text-stone-700">
+        為什麼有 {{ pct(cashW, 0) }} 放現金？{{ who ?? '你' }}能接受的起伏只有 ±{{ pct(doc.target_vol) }}。與其換成一個比較保守、但報酬也低很多的 ETF 組合，不如保留機器人認為「每單位風險報酬最好」的那一組 ETF，只是少放一點，其餘放在美國短期國庫券（目前年利率約 {{ pct(index.frontier.rf) }}，幾乎不會波動）。下面的圖會說明為什麼這樣比較好。
+      </p>
       <p v-if="dropped.length" class="mt-2 text-xs text-slate-500">
         未納入（低於 0.5%）：{{ dropped.map((r) => `${r.name} ${r.ticker}`).join('、') }}。同樣的風險下，其他資產在模型估計中提供較好的報酬或分散效果。
       </p>
@@ -116,19 +120,36 @@ const dropped = computed(() => rows.value.filter((r) => r.weight < 0.005));
         </div>
       </div>
       <p v-if="doc.current.at_min_variance" class="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-        {{ who ?? '你' }}能接受的起伏（±{{ pct(doc.target_vol) }}）比這 7 檔資產最穩的組合（±{{ pct(doc.current.exp_vol) }}）還小，
-        所以給的已經是最穩的組合。要再更穩，需要加入短天期公債或貨幣市場基金。
+        {{ who ?? '你' }}能接受的起伏（±{{ pct(doc.target_vol) }}）比這些資產最穩的組合（±{{ pct(doc.current.exp_vol) }}）還小，所以給的已經是最穩的組合。
       </p>
       <details class="mt-3 text-xs leading-relaxed text-slate-500">
         <summary class="cursor-pointer text-slate-500 hover:text-slate-700">這個配置怎麼算出來的？</summary>
         <p class="mt-2">
-          用 {{ index.as_of }} 的收盤資料，以 Black–Litterman 模型（市場均衡報酬＋{{ doc.current.view_set }} 的長期預測）估計各資產的報酬，
-          再在可接受的波動（σ* = {{ pct(doc.target_vol) }}）以內選出預期報酬最高的組合，只做多、不加槓桿。
-          分數 {{ s.effective_risk.toFixed(1) }} 四捨五入為 {{ score }} 分，使用預先算好的第 {{ score }} 號組合。
-          預期值是模型估計，不是保證；「3 年有 2 年」以常態分布近似。
+          用 {{ index.as_of }} 的收盤資料，以 Black–Litterman 模型（市場均衡報酬＋{{ doc.current.view_set }} 的長期預測）估計各資產的報酬，再在可接受的波動（σ* = {{ pct(doc.target_vol) }}）以內選出預期報酬最高的組合，只做多、不加槓桿。可以持有現金（賺 13 週美國國庫券利率），所以比例加總可以小於 100%，剩下的就是現金；風險低於「最佳風險組合」的人，ETF 部分都是同一組比例，只是放多放少不同（資本市場線、Tobin 分離定理）。分數 {{ s.effective_risk.toFixed(1) }} 四捨五入為 {{ score }} 分，使用預先算好的第 {{ score }} 號組合。預期值是模型估計，不是保證；「3 年有 2 年」以常態分布近似。
         </p>
       </details>
 
+      <div class="mt-8 border-t border-slate-200 pt-6">
+        <h3 class="text-lg font-semibold text-slate-900">{{ who ?? '你' }}在所有可能的組合裡站在哪？</h3>
+        <p class="mt-1 leading-relaxed text-slate-600">
+          往右代表起伏越大、往上代表預期報酬越高。每一個點都是一種配置方式，越往左上越划算。
+        </p>
+        <FrontierChart class="mt-3" :index="index" :doc="doc" :who="who ?? '你'" />
+        <ul class="mt-2 space-y-1 text-sm leading-relaxed text-slate-600">
+          <li><span class="font-medium text-slate-500">虛線</span>：只用 7 檔 ETF，在每一種起伏下能做到的最高報酬。</li>
+          <li>
+            <span class="font-medium text-teal-700">實線</span>：再加入現金之後。從「現金」連到
+            <span class="font-medium text-teal-700">◇ 最佳風險組合</span>（起伏 ±{{ pct(index.frontier.tangency.vol) }}、預期 {{ pct(index.frontier.tangency.ret) }}）的直線，在◇左邊都比虛線高：同樣的起伏，報酬更高；過了◇，兩條線就重疊了（風險要更高，只能多放股票類 ETF）。垂直的點線是{{ who ?? '你' }}能接受的起伏。
+          </li>
+          <li>
+            <span class="font-medium text-amber-600">★ {{ who ?? '你' }}</span>：起伏 ±{{ pct(doc.current.exp_vol) }}、預期 {{ pct(doc.current.exp_return) }}，<template v-if="doc.current.exp_vol < index.frontier.tangency.vol - 1e-4">落在這條直線上 ——「最佳風險組合」放 {{ pct(1 - cashW, 0) }}、現金放 {{ pct(cashW, 0) }}。</template>
+            <template v-else>已經超過最佳風險組合的起伏，所以不放現金，改多放股票類 ETF 來換取更高的報酬。</template>
+          </li>
+        </ul>
+        <p class="mt-2 text-xs text-slate-500">預期報酬是 {{ index.frontier.as_of }} 的模型估計（Black–Litterman），不是保證。</p>
+      </div>
+
+      <PortfolioFit :doc="doc" :s="s" :who="who ?? '你'" :owner="owner" />
       <RebalancePanel :index="index" :doc="doc" :s="s" :owner="owner" />
       <BacktestPanel :index="index" :doc="doc" :owner="owner" />
     </template>

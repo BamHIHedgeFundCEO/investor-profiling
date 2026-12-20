@@ -3,12 +3,13 @@ import { computed, reactive, ref } from 'vue';
 import type { ScoringLayer } from '../../lib/scoring/types';
 import type { RoboIndex, ScoreDoc } from '../../lib/robo/types';
 import { driftReport, planRebalance, type Plan } from '../../lib/robo/rebalance';
-import { pct, usd, TICKER_COLORS } from '../../lib/robo/format';
+import { pct, usd, TICKER_COLORS, CASH, tickerLabel } from '../../lib/robo/format';
 
 const props = defineProps<{ index: RoboIndex; doc: ScoreDoc; s: ScoringLayer; owner: string }>();
 
 const p = computed(() => props.index.policy);
 const name = (t: string) => props.index.universe.find((a) => a.ticker === t)?.name ?? t;
+const cashW = computed(() => props.doc.current.weights[CASH] ?? 0);
 const lockedByGuardrail = computed(() => props.s.guardrails.includes('quarterly_rebalance_locked'));
 
 // How the target itself moved over the last four quarterly reviews.
@@ -21,9 +22,10 @@ const driftDates = computed(() => datesOf('drift_band'));
 const quarterlyDates = computed(() => datesOf('quarterly_rebalance'));
 const driftYears = computed(() => [...new Set(driftDates.value.map((d) => d.slice(0, 4)))].join('、'));
 
-// A concrete example on the portfolio's own largest holding: the band it may move in.
+// A concrete example on the portfolio's own largest ETF: the band it may move in.
+// Cash is not checked against the band (the engine does the same), so it is never the example.
 const biggest = computed(() => {
-  const [t, w] = Object.entries(props.doc.current.weights).sort((a, b) => b[1] - a[1])[0]!;
+  const [t, w] = Object.entries(props.doc.current.weights).filter(([k]) => k !== CASH).sort((a, b) => b[1] - a[1])[0]!;
   const band = p.value.drift_band;
   return { ticker: t, name: name(t), target: w, lo: Math.max(w - band, 0), hi: Math.min(w + band, 1) };
 });
@@ -74,7 +76,7 @@ function compute() {
       <div class="rounded-lg border border-slate-200 p-4">
         <p class="font-medium text-slate-900">② 跑掉太多就提早調</p>
         <p class="mt-1 text-sm leading-relaxed text-slate-600">
-          任何一檔比目標多或少 {{ pct(p.drift_band, 0) }} 以上，不等季底，隔天就調回來。
+          任何一檔 ETF 比目標多或少 {{ pct(p.drift_band, 0) }} 以上，不等季底，隔天就調回來。<template v-if="cashW > 0">現金不用檢查：它就是買完 ETF 剩下的部分。</template>
         </p>
       </div>
     </div>
@@ -93,15 +95,12 @@ function compute() {
       </div>
       <div class="mt-1.5 flex justify-between text-[11px] text-slate-400 tabular-nums"><span>0%</span><span>100%</span></div>
       <p class="mt-1 text-sm leading-relaxed text-slate-600">
-        比例在 <span class="font-medium text-teal-800">{{ pct(biggest.lo, 0) }}～{{ pct(biggest.hi, 0) }}</span> 之間就不動；
-        跑出這個範圍（黃色區），就賣掉多的、買回少的。
+        比例在 <span class="font-medium text-teal-800">{{ pct(biggest.lo, 0) }}～{{ pct(biggest.hi, 0) }}</span> 之間就不動；跑出這個範圍（黃色區），就賣掉多的、買回少的。
       </p>
     </div>
 
     <p class="mt-4 text-sm leading-relaxed text-slate-600">
-      2021 年到現在，{{ owner }}組合一共調整了 <span class="font-semibold text-slate-900">{{ quarterlyDates.length + driftDates.length }} 次</span>：
-      季度檢查 {{ quarterlyDates.length }} 次<template v-if="driftDates.length">、提早調整 {{ driftDates.length }} 次（{{ driftYears }} 年）</template><template v-else>，從來沒有跑掉到需要提早調整</template>。
-      <template v-if="lockedByGuardrail">{{ owner }}護欄要求「固定每季再平衡」：除了這兩種情況，不會因為新聞臨時改動。</template>
+      2021 年到現在，{{ owner }}組合一共調整了 <span class="font-semibold text-slate-900">{{ quarterlyDates.length + driftDates.length }} 次</span>：季度檢查 {{ quarterlyDates.length }} 次<template v-if="driftDates.length">、提早調整 {{ driftDates.length }} 次（{{ driftYears }} 年）</template><template v-else>，從來沒有跑掉到需要提早調整</template>。<template v-if="lockedByGuardrail">{{ owner }}護欄要求「固定每季再平衡」：除了這兩種情況，不會因為新聞臨時改動。</template>
     </p>
 
     <details class="group mt-4 rounded-lg border border-slate-200">
@@ -111,7 +110,7 @@ function compute() {
           <thead>
             <tr class="border-b border-slate-200 text-left text-xs text-slate-500">
               <th class="py-1.5 font-medium">檢查日</th>
-              <th v-for="t in shown" :key="t" class="py-1.5 text-right font-medium">{{ t }}</th>
+              <th v-for="t in shown" :key="t" class="py-1.5 text-right font-medium">{{ tickerLabel(t) }}</th>
             </tr>
           </thead>
           <tbody>
@@ -147,8 +146,8 @@ function compute() {
       <div class="mt-3 grid gap-2 sm:grid-cols-2">
         <label v-for="a in index.universe" :key="a.ticker" class="flex items-center justify-between gap-2 text-sm">
           <span class="text-slate-600">
-            <span class="mr-1.5 inline-block size-2 rounded-full" :style="{ background: TICKER_COLORS[a.ticker] }" />{{ a.name }}
-            <span class="text-xs text-slate-400">{{ a.ticker }}</span>
+            <span class="mr-1.5 inline-block size-2 rounded-full" :style="{ background: TICKER_COLORS[a.ticker] }" />{{ a.ticker === CASH ? '帳上現金' : a.name }}
+            <span v-if="a.ticker !== CASH" class="text-xs text-slate-400">{{ a.ticker }}</span>
           </span>
           <input v-model.number="values[a.ticker]" type="number" min="0" step="100" class="w-28 rounded-md border border-slate-300 bg-white px-2 py-1 text-right tabular-nums" />
         </label>
@@ -164,7 +163,7 @@ function compute() {
         </p>
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
           <span v-for="r in report.rows.filter((x) => x.value > 0 || x.target >= 0.005)" :key="r.ticker" class="tabular-nums">
-            {{ r.ticker }} 目前 {{ pct(r.weight) }}／目標 {{ pct(r.target) }}
+            {{ tickerLabel(r.ticker) }} 目前 {{ pct(r.weight) }}／目標 {{ pct(r.target) }}
           </span>
         </div>
       </div>
@@ -204,8 +203,7 @@ function compute() {
           </tbody>
         </table>
         <p v-if="plan.trades.length" class="mt-2 text-xs text-slate-500">
-          預估手續費 {{ usd(plan.totalCost, 2) }}，剩餘現金 {{ usd(plan.cashLeft, 2) }}。調整後：
-          {{ plan.after.filter((a) => a.target >= 0.005 || a.value > 0).map((a) => `${a.ticker} ${pct(a.weight)}`).join('、') }}。
+          預估手續費 {{ usd(plan.totalCost, 2) }}，調整後帳上現金 {{ usd(plan.cashLeft, 2) }}。調整後：{{ plan.after.filter((a) => a.target >= 0.005 || a.value > 0).map((a) => `${tickerLabel(a.ticker)} ${pct(a.weight)}`).join('、') }}。
         </p>
       </div>
       </div>

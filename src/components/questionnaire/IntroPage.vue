@@ -6,7 +6,7 @@ import { personas } from '../../lib/personas';
 import { weights } from '../../lib/scoring/data';
 import { loadIndex, loadScore } from '../../lib/robo/load';
 import { productScore } from '../../lib/robo/rebalance';
-import { pct, signedPct, TICKER_COLORS } from '../../lib/robo/format';
+import { pct, signedPct, TICKER_COLORS, tickerLabel } from '../../lib/robo/format';
 import type { Weights } from '../../lib/robo/types';
 
 const survey = useSurveyStore();
@@ -278,13 +278,13 @@ function scrollToExamples() {
                     v-for="[t, w] in sortedWeights(cards[p.id]!.weights!)"
                     :key="t"
                     :style="{ width: `${w * 100}%`, background: TICKER_COLORS[t] }"
-                    :title="`${t} ${pct(w)}`"
+                    :title="`${tickerLabel(t)} ${pct(w)}`"
                   />
                 </span>
                 <span class="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
                   <span v-for="[t, w] in sortedWeights(cards[p.id]!.weights!).slice(0, 3)" :key="t" class="flex items-center gap-1">
                     <span class="size-2 rounded-full" :style="{ background: TICKER_COLORS[t] }" />
-                    {{ t }} <span class="tabular-nums text-slate-400">{{ pct(w, 0) }}</span>
+                    {{ tickerLabel(t) }} <span class="tabular-nums text-slate-400">{{ pct(w, 0) }}</span>
                   </span>
                 </span>
                 <span class="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">

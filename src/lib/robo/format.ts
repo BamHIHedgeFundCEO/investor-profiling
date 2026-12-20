@@ -18,4 +18,9 @@ export const TICKER_COLORS: Record<string, string> = {
   IEF: '#db2777',
   GLD: '#ca8a04',
   XLE: '#475569',
+  CASH: '#a8a29e',
 };
+
+/** Cash is held as a balance, not as an ETF: it has no ticker of its own. */
+export const CASH = 'CASH';
+export const tickerLabel = (t: string) => (t === CASH ? '現金' : t);

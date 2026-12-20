@@ -47,6 +47,17 @@ describe('planRebalance', () => {
     expect(p.after.find((x) => x.ticker === 'B')!.weight).toBeCloseTo(0.4, 2);
   });
 
+  it('keeps the cash share as a balance, not as a trade', () => {
+    const t = { A: 0.3, B: 0.2, CASH: 0.5 };
+    const p = planRebalance({ A: 5_000, B: 2_000, CASH: 3_000 }, 0, t, assets, opts);
+    expect(p.trades.map((x) => x.ticker)).not.toContain('CASH');
+    expect(p.after.find((x) => x.ticker === 'CASH')!.weight).toBeCloseTo(0.5, 1);
+    expect(p.cashLeft).toBeGreaterThanOrEqual(0);
+    // Drift is judged on the ETFs: cash at 30% vs 50% target is the mirror of A's excess.
+    const r = driftReport({ A: 5_000, B: 2_000, CASH: 3_000 }, t, 0.05);
+    expect(r.maxDrift).toBeCloseTo(0.2, 6);
+  });
+
   it('leaves tiny differences alone', () => {
     const p = planRebalance({ A: 6_020, B: 3_980 }, 0, { A: 0.6, B: 0.4 }, assets, opts);
     expect(p.trades).toEqual([]);
@@ -59,7 +70,9 @@ describe('published portfolios', () => {
       const d = doc(s);
       const sum = Object.values(d.current.weights).reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 3);
-      if (!d.current.at_min_variance) expect(d.current.exp_vol).toBeLessThanOrEqual(d.target_vol + 1e-4);
+      // Cash makes every target reachable: no portfolio sits above its sigma*.
+      expect(d.current.exp_vol).toBeLessThanOrEqual(d.target_vol + 1e-4);
+      expect(d.current.at_min_variance).toBe(false);
     }
   });
 

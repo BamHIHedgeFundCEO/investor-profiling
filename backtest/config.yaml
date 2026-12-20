@@ -11,6 +11,7 @@ asset_info:                         # shown on the website
   IEF: {name: "美國中期公債", role: "降低波動的穩定器"}
   GLD: {name: "黃金", role: "與股票相關性低的分散工具"}
   XLE: {name: "美國能源股", role: "對抗通膨與能源循環"}
+  CASH: {name: "現金（美國國庫券）", role: "幾乎不波動，賺短期利率"}
 
 data:
   download_start: "2019-04-01"
@@ -36,6 +37,12 @@ model:
   delta: 2.5                        # risk aversion for reverse optimisation (A4)
   tau: 0.05                         # uncertainty of the prior (A4)
   max_weight: 1.0                   # per-asset cap; 1.0 = no cap (A3)
+  # Cash as an 8th holding: whatever the ETFs do not use stays in cash and earns the
+  # 13-week T-bill rate (^IRX, already in the snapshot). Expected EXCESS return 0,
+  # volatility 0, so below the tangency portfolio's vol the optimum lies on the
+  # capital market line. Without it, anyone asking for less risk than the 7-ETF
+  # minimum-variance portfolio (~6.5%) is pushed into ~88% IEF, which fell 15% in 2022.
+  allow_cash: true
   # Market weights for the BL prior: each ETF's share of the 7 ETFs' total AUM.
   # These are the A4 report's numbers, which used LATEST AUM -> mild look-ahead.
   # TODO: replace with AUM as of 2024-12-31 (or per rebalance date) if available.
